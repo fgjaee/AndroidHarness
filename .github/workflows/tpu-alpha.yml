@@ -34,16 +34,15 @@ jobs:
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
           "$MANAGER" --install 'ndk;27.2.12479018'
-          if [ -f "$SDK/platforms/android-37/android.jar" ] || "$MANAGER" --install 'platforms;android-37' --channel=3; then
-            if [ -f "$SDK/platforms/android-37/android.jar" ]; then
-              echo "HARNESS_COMPILE_SDK=37" >> "$GITHUB_ENV"
-              exit 0
-            fi
+          if [ ! -f "$SDK/platforms/android-37.0/android.jar" ] && [ ! -f "$SDK/platforms/android-37/android.jar" ]; then
+            "$MANAGER" --install 'platforms;android-37.0'
           fi
-          "$MANAGER" --install 'platforms;android-36'
-          test -f "$SDK/platforms/android-36/android.jar"
-          echo "HARNESS_COMPILE_SDK=36" >> "$GITHUB_ENV"
-          echo "::warning::SDK 37 unavailable; attempting build against SDK 36. Gradle will fail if newer APIs are required."
+          if [ ! -e "$SDK/platforms/android-37" ] && [ -f "$SDK/platforms/android-37.0/android.jar" ]; then
+            ln -s android-37.0 "$SDK/platforms/android-37"
+          fi
+          test -f "$SDK/platforms/android-37/android.jar"
+          echo "HARNESS_COMPILE_SDK=37" >> "$GITHUB_ENV"
+          ls -ld "$SDK/platforms/android-37"*
       - name: Install shader compiler
         run: sudo apt-get update && sudo apt-get install -y glslc
       - name: Run regression tests and compile APK
