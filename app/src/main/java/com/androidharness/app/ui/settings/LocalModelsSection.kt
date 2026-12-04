@@ -193,12 +193,13 @@ private fun ColumnScope.LocalModelsContent(container: AppContainer, scrollConten
         }
     }
     }
-    if (performance && savedModels.isNotEmpty()) LocalBenchmarkScreen(savedModels.first(), manager,
-        onDismiss = { performance = false }, onApplied = {}, models = savedModels)
+    val ggufBenchmarkModels = savedModels.filter { it.format != LocalModelFormat.LITERT_LM }
+    if (performance && ggufBenchmarkModels.isNotEmpty()) LocalBenchmarkScreen(ggufBenchmarkModels.first(), manager,
+        onDismiss = { performance = false }, onApplied = {}, models = ggufBenchmarkModels)
     AnimatedVisibility(panel == 2, enter = fadeIn(expressiveEffectsSpec()) + expandVertically(expressiveSpatialSpec()),
         exit = fadeOut(expressiveEffectsSpec()) + shrinkVertically(expressiveSpatialSpec())) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            LocalPerformanceSection(manager, canBenchmark = savedModels.isNotEmpty() && busy == null,
+            LocalPerformanceSection(manager, canBenchmark = ggufBenchmarkModels.isNotEmpty() && busy == null,
                 onBenchmark = { performance = true }, onOptions = { options = true }, cache = dashboard)
         }
     }
@@ -260,7 +261,7 @@ private fun ColumnScope.LocalModelsContent(container: AppContainer, scrollConten
                     catch (e: Exception) { if (!e.message.orEmpty().contains("stopped", ignoreCase = true)) message = e.message }
                     finally { busy = null }
                 }
-            }, onSettings = if (model.format == LocalModelFormat.LITERT_LM) null else ({ editing = model }), onDetails = { details = model },
+            }, onSettings = { editing = model }, onDetails = { details = model },
             onImageSupport = if (model.custom && model.format != LocalModelFormat.LITERT_LM) ({ projectorModel = model }) else null,
             onRemove = { removing = model }, onStop = {
                 scope.launch {
@@ -312,6 +313,7 @@ private fun ColumnScope.LocalModelsContent(container: AppContainer, scrollConten
             })
     }
     OutlinedButton(onClick = { tpuPicker.launch(arrayOf("*/*")) }, enabled = importJob == null && busy == null, modifier = Modifier.fillMaxWidth()) { Text("Import Tensor G5 .litertlm (experimental)") }
+    if (android.os.Build.VERSION.SDK_INT >= 36) Text("Gemini Nano FAST/FULL (AICore) is available in the chat provider picker on supported devices. Foreground plain chat only; use LiteRT TPU for agents.", style = MaterialTheme.typography.bodySmall)
     LocalExperimentalSwitch(container)
     if (experimental) LocalGpuSupportCard(manager)
     }
