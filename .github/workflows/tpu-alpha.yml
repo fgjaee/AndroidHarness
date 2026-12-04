@@ -29,6 +29,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
       - name: Install pinned NDK and Android platform
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
