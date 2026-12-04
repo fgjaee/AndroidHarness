@@ -19,7 +19,7 @@ class LocalModelStore(private val root: File, private val find: (String) -> Loca
     init { check(root.isDirectory || root.mkdirs()) { "Cannot create local model storage." } }
     fun file(id: String): File {
         require(id.matches(Regex("[a-z0-9-]{1,80}")) && find(id) != null) { "Unknown local model." }
-        return File(root, "$id.gguf")
+        return File(root, if (find(id)?.format == LocalModelFormat.LITERT_LM) "$id.litertlm" else "$id.gguf")
     }
     fun partial(id: String) = File(root, "${file(id).name}.part")
     fun projectorFile(id: String) = File(root, "${file(id).nameWithoutExtension}-mmproj.gguf")
@@ -221,7 +221,7 @@ class LocalModelStore(private val root: File, private val find: (String) -> Loca
 
     private companion object {
         const val PART = ".part"
-        val ORPHAN_NAME = Regex("([a-z0-9-]{1,80}?)(?:\\.gguf(?:\\.part(?:\\.unquantized)?)?|-mmproj\\.gguf(?:\\.part)?|-source|\\.json(?:\\.bak|\\.new)?)")
+        val ORPHAN_NAME = Regex("([a-z0-9-]{1,80}?)(?:\\.gguf(?:\\.part(?:\\.unquantized)?)?|\\.litertlm(?:\\.part)?|-mmproj\\.gguf(?:\\.part)?|-source|\\.json(?:\\.bak|\\.new)?)")
     }
 }
 
