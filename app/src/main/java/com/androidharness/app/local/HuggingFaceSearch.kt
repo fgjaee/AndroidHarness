@@ -48,6 +48,7 @@ class HuggingFaceSearch(private val client: OkHttpClient = OkHttpClient.Builder(
             when (format) {
                 LocalModelFormat.GGUF -> { addQueryParameter("filter", "gguf"); addQueryParameter("filter", "text-generation") }
                 LocalModelFormat.SAFETENSORS -> { addQueryParameter("filter", "safetensors"); addQueryParameter("pipeline_tag", "text-generation") }
+                LocalModelFormat.LITERT_LM -> error("Import a Tensor G5 LiteRT-LM file from device storage.")
             }
             addQueryParameter("sort", sort.parameter)
             addQueryParameter("direction", "-1")
