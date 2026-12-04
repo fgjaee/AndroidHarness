@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 const val GIB = 1_073_741_824L
 
 @Serializable
-enum class LocalModelFormat { GGUF, SAFETENSORS }
+enum class LocalModelFormat { GGUF, SAFETENSORS, LITERT_LM }
 
 @Serializable
 data class LocalModelAsset(val filename: String, val url: String, val bytes: Long, val sha256: String = "")
