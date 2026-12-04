@@ -48,7 +48,7 @@ internal class GithubGpuDelivery(private val context: Context) : GpuDelivery {
     }
     override fun install() {
         if (spec == null || state.value.busy || state.value.phase == GpuInstallPhase.READY) return
-        val request = OneTimeWorkRequestBuilder<GpuDownloadWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+        val request = OneTimeWorkRequestBuilder<GpuDownloadWorker>().build()
         mutable.value = GpuInstallState(GpuInstallPhase.WAITING, total = spec.downloadBytes)
         work.enqueueUniqueWork(NAME, ExistingWorkPolicy.KEEP, request)
     }
@@ -57,7 +57,6 @@ internal class GithubGpuDelivery(private val context: Context) : GpuDelivery {
         scope.launch { runCatching { mutable.value = map(pack, work.getWorkInfosForUniqueWork(NAME).get()) } }
     }
     override fun cancel() {
-        GpuDownloadWorker.cancelActive()
         work.cancelUniqueWork(NAME)
     }
     override fun confirm(activity: Activity) = Unit
