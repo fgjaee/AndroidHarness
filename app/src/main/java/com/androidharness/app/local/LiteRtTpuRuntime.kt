@@ -80,6 +80,7 @@ internal class LiteRtTpuRuntime(private val context: Context) {
         finally { end() }
     }
 
+    @OptIn(ExperimentalApi::class)
     suspend fun generate(id: String, model: File, limits: LocalModelLimits, request: ByteArray,
         images: Array<ByteArray>, outputCap: Int): Pair<String, JsonObject> = coroutineScope {
         require(images.all { it.isNotEmpty() }) { "Empty image input." }
