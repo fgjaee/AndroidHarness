@@ -781,6 +781,22 @@ class LocalModelManager(private val context: Context) {
         }
     }
 
+    suspend fun benchmarkTensor(id: String): String {
+        val model = requireNotNull(find(id))
+        require(model.format == LocalModelFormat.LITERT_LM)
+        val prompt = LocalChatCodec.request("", listOf(com.androidharness.app.core.ChatMessage(
+            role = com.androidharness.app.core.Role.USER, text = LOCAL_BENCHMARK_PROMPTS[0])), emptyList(),
+            includeAgentContext = false)
+        val result = generateChat(id, prompt.toByteArray(), emptyArray(), 64) {}
+        fun metric(name: String) = (result[name] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()
+        val decode = metric("decode_tps")
+        val prefill = metric("prefill_tps")
+        val first = metric("ttft_seconds")
+        return if (decode != null && prefill != null && first != null)
+            "TPU: %.1f tok/s decode · %.1f tok/s prefill · %.2fs first token".format(java.util.Locale.US, decode, prefill, first)
+        else "TPU inference succeeded; runtime did not provide benchmark counters."
+    }
+
     internal suspend fun generateNano(id: String, prompt: String, image: ByteArray?, cap: Int): String = inference.withLock {
         tensor.release()
         if (Process.is64Bit()) LocalNative.releaseCachedModel()
