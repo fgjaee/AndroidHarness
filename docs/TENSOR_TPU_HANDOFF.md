@@ -29,3 +29,15 @@ Before presenting an installable build as ready:
 - Consolidate necessary device validation into one short end-to-end check, not a sequence of interim user installations.
 
 First CI run 47332236865 failed during Android SDK/NDK installation, before compilation. No APK was produced. Resolve the actual setup error as part of the final build; do not describe this as a failed TPU runtime test. No new partial APK is being requested by the user.
+
+## Development checkpoint 2 — 2026-12-04
+
+Implemented since alpha 1 (source changes, not yet verified):
+- LiteRT vision: ordered screenshot/media markers are converted to ImageBytes; CPU vision encoder is selected only when needed, while the language model remains on explicit Tensor TPU. Model-specific image/role support is still to be validated; no CPU language-model fallback.
+- TPU generation statistics: native benchmark counters feed usage events when available; decode speed is displayed in model status. Added a standalone short benchmark for each imported Tensor model. GGUF thread-tuning benchmark excludes LiteRT models.
+- TPU settings: restored memory/context/output/thinking controls; hidden GGUF-only CPU/GPU and speculative controls.
+- AICore ML Kit Prompt SDK: distinct preview/stable FAST/FULL local providers. Supports text and at most one image. Native tool calling is not exposed by this integration, and it explicitly refuses agent-tool requests; use the LiteRT model for automation. Backend selection remains controlled by AICore, with system foreground restrictions. Availability and download state are checked before generation.
+- Added regression cases for missing/reported usage and distinct Nano provider identities. Existing dispatcher validation remains in use; no direct tool execution from LiteRT.
+- CI: initial failure was missing platforms;android-37. Build now tries installed SDK 37 or SDK manager preview channels, then attempts SDK 36 with an explicit warning if 37 is unavailable. Target remains SDK 36. SDK 36 may not satisfy upstream dependency metadata; resolve any such failure from CI logs. Run unit tests, assemble, and inspect native library packaging; build checkout is pinned to the triggering commit.
+
+Remaining gates: successful compile/test/package, device-side model and vision support, parallel-tool result semantics, cancellation, AICore availability, package/signing identity, background behavior. No user-ready APK has been delivered. First build did not reach compilation; subsequent CI runs are internal only.
