@@ -121,11 +121,14 @@ internal fun LocalModelSettingsSheet(model: LocalModelSpec, manager: LocalModelM
                     }
                 }
 
+                if (model.format == LocalModelFormat.LITERT_LM) {
+                    Text("Processor: Tensor G5 TPU. Vision encoder uses CPU when images are supplied.", style = MaterialTheme.typography.bodyMedium)
+                }
                 // Speed boost: draftless n-gram speculative decoding.
                 SettingsSectionLabel(stringResource(R.string.lms_speed_title))
                 val boostOn = speculative != LocalSpeculativeMode.OFF
                 SettingsGroup {
-                    item(onClick = { if (!saving) speculative = if (boostOn) LocalSpeculativeMode.OFF else LocalSpeculativeMode.NGRAM_SIMPLE }) {
+                    if (model.format != LocalModelFormat.LITERT_LM) item(onClick = { if (!saving) speculative = if (boostOn) LocalSpeculativeMode.OFF else LocalSpeculativeMode.NGRAM_SIMPLE }) {
                         SettingsItemRow(
                             title = stringResource(R.string.lms_boost_title),
                             subtitle = stringResource(R.string.lms_boost_help),
@@ -134,7 +137,7 @@ internal fun LocalModelSettingsSheet(model: LocalModelSpec, manager: LocalModelM
                             Switch(boostOn, { speculative = if (it) LocalSpeculativeMode.NGRAM_SIMPLE else LocalSpeculativeMode.OFF }, enabled = !saving)
                         }
                     }
-                    if (experimental.localModelExperimental) item {
+                    if (model.format != LocalModelFormat.LITERT_LM && experimental.localModelExperimental) item {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 SettingsIconBadge(Icons.Rounded.Memory, SettingsTone.SECONDARY)
