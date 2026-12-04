@@ -1,0 +1,61 @@
+name: Tensor TPU alpha APK
+
+on:
+  push:
+    branches:
+      - feature/litert-tpu
+    paths:
+      - 'app/**'
+      - '.github/workflows/tpu-alpha.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tpu-alpha-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/litert-tpu
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install pinned NDK and Android platform
+        run: |
+          "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;27.2.12479018' 'platforms;android-37'
+      - name: Install shader compiler
+        run: sudo apt-get update && sudo apt-get install -y glslc
+      - name: Compile and package APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify TPU libraries are present
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          path = Path("app/build/outputs/apk/debug/app-debug.apk")
+          assert path.is_file(), "APK missing"
+          with ZipFile(path) as z:
+              names = z.namelist()
+              assert "lib/arm64-v8a/libLiteRtDispatch_GoogleTensor.so" in names, "Tensor dispatch missing"
+              assert any(n.startswith("lib/arm64-v8a/") and "litertlm" in n.lower() and n.endswith(".so") for n in names), "LiteRT-LM JNI missing"
+          print("Tensor native libraries packaged; hardware inference is not verified.")
+          PY
+      - name: Stage APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/AndroidHarness-TPU-alpha.apk
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AndroidHarness-TPU-alpha
+          path: dist/*
+          retention-days: 30
