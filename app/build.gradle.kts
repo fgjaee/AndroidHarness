@@ -190,6 +190,7 @@ configurations.configureEach {
 
 dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.1")
+    implementation("com.google.mlkit:genai-prompt:1.0.0-beta2")
     implementation("com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.3.0")
     implementation(libs.backdrop)
     if (distributionChannel == "play") implementation("com.google.android.play:feature-delivery:2.1.0")
