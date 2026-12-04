@@ -9,6 +9,8 @@ import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.ExperimentalFlags
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.OpenApiTool
 import com.google.ai.edge.litertlm.SamplerConfig
@@ -26,14 +28,15 @@ import java.io.File
  */
 internal class LiteRtTpuRuntime(private val context: Context) {
     private var engine: Engine? = null
-    private var key: Triple<String, String, Int>? = null
+    private data class EngineKey(val id: String, val path: String, val tokens: Int, val vision: Boolean)
+    private var key: EngineKey? = null
     private val gate = Any()
     private var active: Conversation? = null
     private var activeId: String? = null
     private var stopped = false
 
     fun release(id: String? = null): Boolean {
-        if (engine == null || (id != null && key?.first != id)) return false
+        if (engine == null || (id != null && key?.id != id)) return false
         try { engine?.close() } finally { engine = null; key = null }
         return true
     }
@@ -51,17 +54,19 @@ internal class LiteRtTpuRuntime(private val context: Context) {
     private fun checkRunning() = synchronized(gate) { if (stopped) throw CancellationException("TPU inference stopped") }
     private fun end() = synchronized(gate) { active = null; activeId = null }
 
-    private fun ensureEngine(id: String, model: File, tokens: Int): Engine {
+    @OptIn(ExperimentalApi::class)
+    private fun ensureEngine(id: String, model: File, tokens: Int, vision: Boolean = false): Engine {
         require(Build.VERSION.SDK_INT >= 36 && Build.SOC_MODEL.replace('_', ' ').equals("Tensor G5", true)) {
             "This experimental backend requires Android 16+ and a Google Tensor G5."
         }
         val libs = context.applicationInfo.nativeLibraryDir
         check(File(libs, "libLiteRtDispatch_GoogleTensor.so").isFile) { "Tensor dispatch runtime missing from APK." }
-        val next = Triple(id, model.absolutePath, tokens)
+        val next = EngineKey(id, model.absolutePath, tokens, vision)
         if (key == next) engine?.let { return it }
         release()
+        ExperimentalFlags.enableBenchmark = true
         val created = Engine(EngineConfig(modelPath = model.absolutePath,
-            backend = Backend.NPU(libs), maxNumTokens = tokens))
+            backend = Backend.NPU(libs), visionBackend = if (vision) Backend.CPU() else null, maxNumTokens = tokens))
         try { created.initialize() }
         catch (e: Throwable) { runCatching { created.close() }; throw e }
         engine = created; key = next
@@ -77,7 +82,8 @@ internal class LiteRtTpuRuntime(private val context: Context) {
 
     suspend fun generate(id: String, model: File, limits: LocalModelLimits, request: ByteArray,
         images: Array<ByteArray>, outputCap: Int): Pair<String, JsonObject> = coroutineScope {
-        require(images.isEmpty()) { "Vision input is not supported by this experimental Tensor backend." }
+        require(images.all { it.isNotEmpty() }) { "Empty image input." }
+        var imageIndex = 0
         val payload = Json.parseToJsonElement(request.toString(Charsets.UTF_8)).jsonObject
         val messages = payload.getValue("messages").jsonArray.map { it.jsonObject }
         val toolDefinitions = payload["tools"]?.jsonArray.orEmpty().map { it.jsonObject.getValue("function").jsonObject }
@@ -87,11 +93,24 @@ internal class LiteRtTpuRuntime(private val context: Context) {
         require(roles.isNotEmpty()) { "No user or tool input." }
         val callNames = mutableMapOf<String, String>()
         val turns = roles.map { item ->
-            val contents = item["content"] as? JsonPrimitive
-                ?: throw IllegalArgumentException("Only text messages are supported by Tensor preview.")
-            val text = contents.content
+            val parts = when (val content = item["content"]) {
+                is JsonPrimitive -> listOf(Content.Text(content.content))
+                is JsonArray -> content.map { raw ->
+                    val part = raw.jsonObject
+                    when (part.getValue("type").jsonPrimitive.content) {
+                        "text" -> Content.Text(part.getValue("text").jsonPrimitive.content)
+                        "media_marker" -> {
+                            require(imageIndex < images.size) { "Missing screenshot bytes." }
+                            Content.ImageBytes(images[imageIndex++])
+                        }
+                        else -> error("Unsupported LiteRT content part.")
+                    }
+                }
+                else -> error("Missing message content.")
+            }
+            val text = parts.filterIsInstance<Content.Text>().joinToString("") { it.text }
             when (item.getValue("role").jsonPrimitive.content) {
-                "user" -> Message.user(text)
+                "user" -> Message.user(Contents.of(parts))
                 "assistant" -> {
                     val calls = item["tool_calls"]?.jsonArray.orEmpty().map { raw ->
                         val call = raw.jsonObject
@@ -103,17 +122,18 @@ internal class LiteRtTpuRuntime(private val context: Context) {
                         }
                         ToolCall(name, args.mapValues { (_, v) -> nativeValue(v) })
                     }
-                    Message.model(Contents.of(text), calls)
+                    Message.model(Contents.of(parts), calls)
                 }
                 "tool" -> {
                     val name = item["tool_call_id"]?.jsonPrimitive?.content?.let { callNames[it] }
                         ?: item["name"]?.jsonPrimitive?.content
                         ?: error("Cannot match tool response to its original call.")
-                    Message.tool(Contents.of(Content.ToolResponse(name, text)))
+                    Message.tool(Contents.of(listOf(Content.ToolResponse(name, text)) + parts.filterIsInstance<Content.ImageBytes>()))
                 }
                 else -> error("Unsupported chat role.")
             }
         }
+        require(imageIndex == images.size) { "Screenshot count does not match the chat history." }
         // LiteRT requires one driving user/tool message. Merge contiguous tool results into one turn.
         val merged = mutableListOf<Message>()
         for (message in turns) {
@@ -135,7 +155,7 @@ internal class LiteRtTpuRuntime(private val context: Context) {
         }
         try {
             withContext(Dispatchers.IO) {
-                val runtime = ensureEngine(id, model, limits.context)
+                val runtime = ensureEngine(id, model, limits.context, vision = images.isNotEmpty())
                 checkRunning()
                 val maxOutput = minOf(limits.output, outputCap.coerceAtLeast(1))
                 val cfg = ConversationConfig(systemInstruction = system?.let { Contents.of(it) },
@@ -150,8 +170,17 @@ internal class LiteRtTpuRuntime(private val context: Context) {
                         thinkingConfig = ThinkingConfig(enableThinking = payload["enable_thinking"]?.jsonPrimitive?.booleanOrNull == true))
                     checkRunning()
                     currentCoroutineContext().ensureActive()
+                    val metrics = runCatching { conversation.getBenchmarkInfo() }.getOrNull()
                     val result = buildJsonObject {
                         put("ended", true)
+                        put("backend", "TPU")
+                        if (metrics != null) {
+                            put("input", metrics.lastPrefillTokenCount)
+                            put("output", metrics.lastDecodeTokenCount)
+                            put("prefill_tps", metrics.lastPrefillTokensPerSecond)
+                            put("decode_tps", metrics.lastDecodeTokensPerSecond)
+                            put("ttft_seconds", metrics.timeToFirstTokenInSecond)
+                        }
                         putJsonArray("calls") {
                             response.toolCalls.forEach { call ->
                                 add(buildJsonObject {
