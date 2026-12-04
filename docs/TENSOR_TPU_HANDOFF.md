@@ -44,3 +44,6 @@ Remaining gates: successful compile/test/package, device-side model and vision s
 
 ## CI correction — December 4
 Run 47340513422 reached :app:checkDebugAarMetadata but failed because 18 dependencies require compile SDK 37 and the previous workflow fell back to 36. SDK package names now include the minor version: platforms;android-37.0. Workflow commit 1345645ed56c27c5fef2191839749d031f5d60ad installs that official SDK package, creates the compatibility directory symlink if needed, verifies android.jar and removes the SDK 36 fallback. No dependency downgrades or AAR metadata bypasses. Source compilation and device validation remain unverified.
+
+## CI correction — build 3
+Run 47350509599 successfully installed SDK 37 and the NDK and reached Kotlin compilation. The logged compiler error was at LiteRtTpuRuntime.kt:173:62: Conversation.getBenchmarkInfo() requires ExperimentalApi opt-in. Commit d853357947e22143ccf3ac1690a423e318213b7a adds the scoped @OptIn(ExperimentalApi::class) to generate(), retaining benchmarking and all other functionality. A successful build and hardware validation remain outstanding.
