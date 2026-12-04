@@ -41,3 +41,6 @@ Implemented since alpha 1 (source changes, not yet verified):
 - CI: initial failure was missing platforms;android-37. Build now tries installed SDK 37 or SDK manager preview channels, then attempts SDK 36 with an explicit warning if 37 is unavailable. Target remains SDK 36. SDK 36 may not satisfy upstream dependency metadata; resolve any such failure from CI logs. Run unit tests, assemble, and inspect native library packaging; build checkout is pinned to the triggering commit.
 
 Remaining gates: successful compile/test/package, device-side model and vision support, parallel-tool result semantics, cancellation, AICore availability, package/signing identity, background behavior. No user-ready APK has been delivered. First build did not reach compilation; subsequent CI runs are internal only.
+
+## CI correction — December 4
+Run 47340513422 reached :app:checkDebugAarMetadata but failed because 18 dependencies require compile SDK 37 and the previous workflow fell back to 36. SDK package names now include the minor version: platforms;android-37.0. Workflow commit 1345645ed56c27c5fef2191839749d031f5d60ad installs that official SDK package, creates the compatibility directory symlink if needed, verifies android.jar and removes the SDK 36 fallback. No dependency downgrades or AAR metadata bypasses. Source compilation and device validation remain unverified.
