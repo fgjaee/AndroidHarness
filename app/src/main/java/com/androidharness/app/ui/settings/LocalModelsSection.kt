@@ -314,6 +314,17 @@ private fun ColumnScope.LocalModelsContent(container: AppContainer, scrollConten
     }
     OutlinedButton(onClick = { tpuPicker.launch(arrayOf("*/*")) }, enabled = importJob == null && busy == null, modifier = Modifier.fillMaxWidth()) { Text("Import Tensor G5 .litertlm (experimental)") }
     if (android.os.Build.VERSION.SDK_INT >= 36) Text("Gemini Nano FAST/FULL (AICore) is available in the chat provider picker on supported devices. Foreground plain chat only; use LiteRT TPU for agents.", style = MaterialTheme.typography.bodySmall)
+    savedModels.filter { it.format == LocalModelFormat.LITERT_LM }.forEach { model ->
+        OutlinedButton(onClick = {
+            scope.launch {
+                busy = model.id
+                try { message = manager.benchmarkTensor(model.id) }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { message = e.message ?: "TPU benchmark failed." }
+                finally { busy = null }
+            }
+        }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) { Text("Benchmark TPU: " + model.title) }
+    }
     LocalExperimentalSwitch(container)
     if (experimental) LocalGpuSupportCard(manager)
     }
