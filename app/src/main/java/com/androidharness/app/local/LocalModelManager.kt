@@ -157,9 +157,10 @@ class LocalModelManager(private val context: Context) {
 
     fun configs(ids: Set<String> = installed.value) = models.value.filter { it.id in ids }.map {
         ProviderConfig(LocalModelCatalog.PROVIDER_PREFIX + it.id, "Local · ${it.title}", ProviderType.OPENAI_COMPAT, "local://${it.id}", LocalModelCatalog.PROVIDER_PREFIX + it.id)
-    }
+    } + if (android.os.Build.VERSION.SDK_INT >= 36) NanoProvider.configs else emptyList()
 
     fun limits(id: String): LocalModelLimits {
+        if (NanoProvider.isNano(id)) return LocalModelLimits(context = 4096, input = 3072, output = 1024)
         val model = requireNotNull(find(id))
         return runCatching {
             json.decodeFromString<LocalModelLimits>(File(root, "$id.json").readText()).also { it.validate() }
@@ -780,6 +781,13 @@ class LocalModelManager(private val context: Context) {
         }
     }
 
+    internal suspend fun generateNano(id: String, prompt: String, image: ByteArray?, cap: Int): String = inference.withLock {
+        tensor.release()
+        if (Process.is64Bit()) LocalNative.releaseCachedModel()
+        _loaded.value = null
+        NanoProvider.complete(id, prompt, image, cap)
+    }
+
     suspend fun generateChat(
         id: String, request: ByteArray, images: Array<ByteArray>, outputCap: Int, cacheKey: String? = null,
         emitBytes: suspend (ByteArray) -> Unit,
@@ -801,7 +809,8 @@ class LocalModelManager(private val context: Context) {
                     result.first.takeIf { it.isNotEmpty() }?.let { text ->
                         emitBytes(kotlinx.serialization.json.JsonObject(mapOf("text" to kotlinx.serialization.json.JsonPrimitive(text))).toString().toByteArray())
                     }
-                    setStatus(id, "Ready · Tensor G5 TPU")
+                    val tps = (result.second["decode_tps"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()
+                    setStatus(id, if (tps != null && tps > 0) "Ready · Tensor G5 TPU · %.1f tok/s".format(java.util.Locale.US, tps) else "Ready · Tensor G5 TPU")
                     result.second
                 } catch (e: Exception) {
                     tensor.release()
