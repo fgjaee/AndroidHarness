@@ -20,7 +20,7 @@ class GpuDownloadWorker(context: Context, params: WorkerParameters) : CoroutineW
             target.parentFile!!.mkdirs()
             val staging = File(target.parentFile, "$id.part")
             partial = staging
-            applicationContext.assets.open("gpu-runtime/${spec.asset}").use { asset ->
+            applicationContext.assets.open("gpu-runtime/${spec.asset}.pack").use { asset ->
                 val input = object : FilterInputStream(asset) {
                     var count = 0L
                     override fun read(): Int = super.read().also { if (it >= 0) count++; check(count <= spec.downloadBytes) }
