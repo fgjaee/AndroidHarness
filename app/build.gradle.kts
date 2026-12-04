@@ -59,11 +59,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.androidharness.app"
-        minSdk = 26
+        applicationId = "com.androidharness.app.tpu"
+        minSdk = 29
         targetSdk = 36
         versionCode = 41
-        versionName = "4.1"
+        versionName = "4.1-tpu-alpha.1"
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"$githubClientId\"")
         buildConfigField("boolean", "PLAY_DISTRIBUTION", (distributionChannel == "play").toString())
         if (hasNdk) {
@@ -153,6 +153,7 @@ android {
     }
 
     packaging {
+        jniLibs.useLegacyPackaging = true
         // Delivered separately by Play or the pinned GitHub runtime package.
         jniLibs.excludes += "**/libggml-vulkan.so"
         jniLibs.excludes += "**/libharness_gpu_unavailable.so"
@@ -188,6 +189,8 @@ configurations.configureEach {
 }
 
 dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.1")
+    implementation("com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.3.0")
     implementation(libs.backdrop)
     if (distributionChannel == "play") implementation("com.google.android.play:feature-delivery:2.1.0")
     constraints {
