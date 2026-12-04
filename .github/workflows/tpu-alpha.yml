@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: feature/litert-tpu
+          ref: ${{ github.sha }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -31,11 +31,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Install pinned NDK and Android platform
         run: |
-          "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;27.2.12479018' 'platforms;android-37'
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          "$MANAGER" --install 'ndk;27.2.12479018'
+          if [ -f "$SDK/platforms/android-37/android.jar" ] || "$MANAGER" --install 'platforms;android-37' --channel=3; then
+            if [ -f "$SDK/platforms/android-37/android.jar" ]; then
+              echo "HARNESS_COMPILE_SDK=37" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          fi
+          "$MANAGER" --install 'platforms;android-36'
+          test -f "$SDK/platforms/android-36/android.jar"
+          echo "HARNESS_COMPILE_SDK=36" >> "$GITHUB_ENV"
+          echo "::warning::SDK 37 unavailable; attempting build against SDK 36. Gradle will fail if newer APIs are required."
       - name: Install shader compiler
         run: sudo apt-get update && sudo apt-get install -y glslc
-      - name: Compile and package APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Run regression tests and compile APK
+        run: ./gradlew -PharnessCompileSdk="$HARNESS_COMPILE_SDK" :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
       - name: Verify TPU libraries are present
         run: |
           python3 - <<'PY'
