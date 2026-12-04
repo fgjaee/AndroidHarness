@@ -310,7 +310,7 @@ abstract class PrepareGpuRuntime @Inject constructor(private val execOps: ExecOp
             val manifest = assetDirectory.file("gpu-runtime/$abi.json").get().asFile
             manifest.parentFile.mkdirs()
             // Bundle the exact content-addressed runtime with this fork, avoiding upstream release mismatches.
-            packageDirectory.file(name).get().asFile.copyTo(assetDirectory.file("gpu-runtime/$name").get().asFile, overwrite = true)
+            packageDirectory.file(name).get().asFile.copyTo(assetDirectory.file("gpu-runtime/$name.pack").get().asFile, overwrite = true)
             manifest.writeText("""{"schema":1,"abi":"$abi","sha256":"$digest","bytes":${library.length()},"asset":"$name","downloadBytes":${packageDirectory.file(name).get().asFile.length()}}""")
         }
     }
