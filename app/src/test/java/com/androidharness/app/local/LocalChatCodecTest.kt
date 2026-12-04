@@ -69,4 +69,25 @@ class LocalChatCodecTest {
         assertThrows(IllegalArgumentException::class.java) { LocalChatCodec.finish(result(true, "not_registered"), listOf(tool)) }
         assertThrows(IllegalArgumentException::class.java) { LocalChatCodec.finish(result(true, arguments = "{}"), listOf(tool)) }
     }
+    @Test fun `LiteRT tool result without usage still reaches dispatcher`() {
+        val response = Json.parseToJsonElement("""{"ended":true,"backend":"TPU","calls":[{"name":"read_file","arguments":{"path":"a.kt"}}]}""").jsonObject
+        val events = LocalChatCodec.finish(response, listOf(tool))
+        assertEquals("read_file", (events.first() as StreamEvent.ToolCallBatch).calls.single().name)
+        assertFalse(events.any { it is StreamEvent.Usage })
+        assertEquals("tool_calls", (events.last() as StreamEvent.Done).finishReason)
+    }
+
+    @Test fun `LiteRT metrics are passed through when reported`() {
+        val response = Json.parseToJsonElement("""{"ended":true,"backend":"TPU","input":20,"output":8,"calls":[]}""").jsonObject
+        val events = LocalChatCodec.finish(response, emptyList())
+        assertTrue(events.any { it is StreamEvent.Usage })
+        assertEquals("stop", (events.last() as StreamEvent.Done).finishReason)
+    }
+
+    @Test fun `Nano variants have distinct local provider identities`() {
+        val configs = NanoProvider.configs
+        assertEquals(4, configs.size)
+        assertEquals(4, configs.map { it.id }.distinct().size)
+        assertTrue(configs.all { LocalModelCatalog.isLocal(it.id) && it.id == it.model })
+    }
 }
