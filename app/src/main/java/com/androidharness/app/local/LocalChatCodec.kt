@@ -71,7 +71,9 @@ internal object LocalChatCodec {
             ToolCallData(call["id"]?.jsonPrimitive?.content?.takeIf(String::isNotBlank) ?: "local-${UUID.randomUUID()}", name, arguments.toString())
         } else emptyList()
         if (calls.isNotEmpty()) add(StreamEvent.ToolCallBatch(calls))
-        add(StreamEvent.Usage(result.getValue("input").jsonPrimitive.int, result.getValue("output").jsonPrimitive.int))
+        val input = result["input"]?.jsonPrimitive?.intOrNull
+        val output = result["output"]?.jsonPrimitive?.intOrNull
+        if (input != null && output != null) add(StreamEvent.Usage(input, output))
         add(StreamEvent.Done(if (calls.isNotEmpty()) "tool_calls" else if (ended) "stop" else "length"))
     }
 }
