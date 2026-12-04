@@ -58,7 +58,18 @@ jobs:
               names = z.namelist()
               assert "lib/arm64-v8a/libLiteRtDispatch_GoogleTensor.so" in names, "Tensor dispatch missing"
               assert any(n.startswith("lib/arm64-v8a/") and "litertlm" in n.lower() and n.endswith(".so") for n in names), "LiteRT-LM JNI missing"
-          print("Tensor native libraries packaged; hardware inference is not verified.")
+              import hashlib, gzip, json
+              for abi in ("arm64-v8a", "x86_64"):
+                  spec = json.loads(z.read(f"assets/gpu-runtime/{abi}.json"))
+                  package = z.read(f"assets/gpu-runtime/{spec['asset']}")
+                  library = gzip.decompress(package)
+                  assert spec["abi"] == abi
+                  assert len(package) == spec["downloadBytes"]
+                  assert len(library) == spec["bytes"]
+                  assert hashlib.sha256(library).hexdigest() == spec["sha256"]
+                  assert library.startswith(b"\x7fELF")
+                  print(f"Verified bundled GPU runtime: {abi}")
+          print("Tensor and Vulkan packages verified; hardware inference is not verified.")
           PY
       - name: Stage APK
         run: |
