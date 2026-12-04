@@ -45,7 +45,7 @@ android {
     namespace = "com.androidharness.app"
     // The in-app picker must be able to switch languages without a Play download.
     bundle { language { enableSplit = false } }
-    compileSdk = 37
+    compileSdk = providers.gradleProperty("harnessCompileSdk").orElse("37").get().toInt()
     if (hasNdk) {
         ndkVersion = pinnedNdk
         externalNativeBuild {
@@ -63,7 +63,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = 41
-        versionName = "4.1-tpu-alpha.1"
+        versionName = "4.1-tpu-dev.2"
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"$githubClientId\"")
         buildConfigField("boolean", "PLAY_DISTRIBUTION", (distributionChannel == "play").toString())
         if (hasNdk) {
