@@ -62,8 +62,8 @@ android {
         applicationId = "com.androidharness.app.tpu"
         minSdk = 29
         targetSdk = 36
-        versionCode = 41
-        versionName = "4.1-tpu-dev.2"
+        versionCode = 42
+        versionName = "4.1-tpu-dev.3"
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"$githubClientId\"")
         buildConfigField("boolean", "PLAY_DISTRIBUTION", (distributionChannel == "play").toString())
         if (hasNdk) {
@@ -309,6 +309,8 @@ abstract class PrepareGpuRuntime @Inject constructor(private val execOps: ExecOp
             else { check(supplied.name == name) { "GPU package hash does not match its filename" }; supplied.copyTo(packageDirectory.file(name).get().asFile, overwrite = true) }
             val manifest = assetDirectory.file("gpu-runtime/$abi.json").get().asFile
             manifest.parentFile.mkdirs()
+            // Bundle the exact content-addressed runtime with this fork, avoiding upstream release mismatches.
+            packageDirectory.file(name).get().asFile.copyTo(assetDirectory.file("gpu-runtime/$name").get().asFile, overwrite = true)
             manifest.writeText("""{"schema":1,"abi":"$abi","sha256":"$digest","bytes":${library.length()},"asset":"$name","downloadBytes":${packageDirectory.file(name).get().asFile.length()}}""")
         }
     }
