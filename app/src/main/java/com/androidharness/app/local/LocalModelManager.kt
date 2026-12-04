@@ -48,6 +48,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class LocalModelManager(private val context: Context) {
     val gpuSupport = GpuSupport(context)
+    private val tensor = LiteRtTpuRuntime(context)
     // Screens ask for the GPU name often. Once the backend is loaded the answer is cached, so they never
     // wait behind a running generation and never hold up an unload or a removal.
     suspend fun gpuDevice(): String = withContext(Dispatchers.IO) {
@@ -55,6 +56,7 @@ class LocalModelManager(private val context: Context) {
     }
     suspend fun releaseCachedModel() = withContext(Dispatchers.IO) {
         inference.withLock {
+            tensor.release()
             if (Process.is64Bit()) LocalNative.releaseCachedModel()
             _loaded.value?.let { id -> _status.update { it - id } }
             _loaded.value = null
@@ -67,7 +69,8 @@ class LocalModelManager(private val context: Context) {
         // Nothing of this model is in memory, so there is no reason to wait for another model's work.
         if (_loaded.value != id && running.value != id) { _status.update { it - id }; return@withContext }
         inference.withLock {
-            if (Process.is64Bit() && LocalNative.isModelCached(store.file(id).absolutePath.toByteArray(Charsets.UTF_8))) {
+            if (tensor.release(id)) _loaded.value = null
+            if (find(id)?.format != LocalModelFormat.LITERT_LM && Process.is64Bit() && LocalNative.isModelCached(store.file(id).absolutePath.toByteArray(Charsets.UTF_8))) {
                 LocalNative.releaseCachedModel()
                 _loaded.value = null
             }
@@ -186,6 +189,7 @@ class LocalModelManager(private val context: Context) {
 
     fun download(id: String) {
         require(find(id) != null)
+        require(find(id)?.format != LocalModelFormat.LITERT_LM) { "Import a LiteRT-LM file instead." }
         synchronized(gate) { blocked.remove(id) }
         WorkManager.getInstance(context).enqueueUniqueWork(workName(id), ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<LocalModelDownloadWorker>().setInputData(workDataOf("modelId" to id))
@@ -375,6 +379,7 @@ class LocalModelManager(private val context: Context) {
     /** Copy a file/folder into app storage; the source and its permissions are not retained. */
     suspend fun importFromFiles(uri: Uri, format: LocalModelFormat, progress: (String) -> Unit): LocalModelSpec = withContext(Dispatchers.IO) {
         transfers.withLock {
+            if (format == LocalModelFormat.LITERT_LM) return@withLock importTensorLocked(uri, progress)
             val documents = LocalModelDocuments(context.contentResolver)
             val files = if (format == LocalModelFormat.GGUF) listOf(documents.file(uri)) else documents.folder(uri)
             if (format == LocalModelFormat.GGUF) require(files.single().name.endsWith(".gguf", true) &&
@@ -459,6 +464,57 @@ class LocalModelManager(private val context: Context) {
         }
     }
 
+
+    /** Import a precompiled, user-selected Tensor G5 bundle. Do not attempt GGUF inspection or conversion. */
+    private suspend fun importTensorLocked(uri: Uri, progress: (String) -> Unit): LocalModelSpec {
+        val documents = LocalModelDocuments(context.contentResolver)
+        val doc = documents.file(uri)
+        require(doc.name.endsWith("_Google_Tensor_G5.litertlm", ignoreCase = true)) {
+            "Select a precompiled Google Tensor G5 .litertlm bundle, not a CPU/GPU model."
+        }
+        require('/' !in doc.name && '\\' !in doc.name) { "Invalid model filename." }
+        val id = "custom-" + UUID.randomUUID().toString().replace("-", "")
+        val size = doc.bytes ?: 1L
+        var model = LocalModelSpec(id, doc.name.substringBeforeLast('.'), "", "", doc.name,
+            size.coerceAtLeast(24), "", 8, 65536,
+            "Experimental native Tensor G5 TPU model.", license = "See original model license",
+            custom = true, maxContext = 4096, format = LocalModelFormat.LITERT_LM,
+            localFile = true, downloadUrl = "", sourcePage = "")
+        val budget = LocalModelLimits(context = 2048, input = 1536, output = 512)
+        if (doc.bytes != null) confirmResources(model, budget, downloading = true)
+        else consent.confirm("$id:unknown-size", "Import Tensor model?", listOf("File size is unknown. Ensure sufficient free storage."))
+        val staging = File(root, "file-import-${id.removePrefix("custom-")}")
+        check(staging.mkdirs()) { "Cannot create import storage." }
+        val target = File(staging, "model.litertlm.part")
+        var registered = false
+        var committed = false
+        try {
+            val job = currentCoroutineContext()
+            var lastUpdate = 0L
+            val copied = documents.open(doc).use { input ->
+                LocalModelImportFiles.copy(input, target, doc.bytes, { job.ensureActive() }) { count ->
+                    val now = System.currentTimeMillis()
+                    if (now - lastUpdate >= 500) {
+                        progress("Copying TPU model · ${count / 1_000_000} MB")
+                        lastUpdate = now
+                    }
+                }
+            }
+            job.ensureActive()
+            require(copied.first >= 24) { "Invalid model file." }
+            model = model.copy(bytes = copied.first, sha256 = copied.second)
+            if (doc.bytes == null) confirmResources(model, budget, downloading = true)
+            custom.add(model); registered = true; _models.value = catalogModels()
+            check(target.renameTo(store.file(id))) { "Cannot finalize Tensor model." }
+            committed = true
+            publishInstalled(); setStatus(id, "Imported · Tensor G5 TPU (experimental)")
+            return model
+        } finally {
+            staging.deleteRecursively()
+            if (registered && !committed) { custom.remove(id); _models.value = catalogModels() }
+        }
+    }
+
     fun cancelDownload(id: String) {
         synchronized(gate) {
             blocked.add(id)
@@ -477,7 +533,8 @@ class LocalModelManager(private val context: Context) {
             // loading it. When it is not in memory there is no reason to wait for another model's work.
             if (_loaded.value != id && running.value != id) deleteModel(id)
             else inference.withLock {
-                if (Process.is64Bit() && LocalNative.isModelCached(store.file(id).absolutePath.toByteArray(Charsets.UTF_8))) {
+                if (tensor.release(id)) _loaded.value = null
+                if (find(id)?.format != LocalModelFormat.LITERT_LM && Process.is64Bit() && LocalNative.isModelCached(store.file(id).absolutePath.toByteArray(Charsets.UTF_8))) {
                     LocalNative.releaseCachedModel()
                     _loaded.value = null
                 }
@@ -503,6 +560,7 @@ class LocalModelManager(private val context: Context) {
     }
 
     fun stop(id: String? = null) {
+        tensor.cancel(id)
         synchronized(gate) {
             if (handle != 0L && (id == null || running.value == id)) LocalNative.cancel(handle)
         }
@@ -515,6 +573,21 @@ class LocalModelManager(private val context: Context) {
         // Ask before taking the lock, so an open warning never blocks an unload or another chat.
         confirmResources(model, limits)
         inference.withLock {
+            if (model.format == LocalModelFormat.LITERT_LM) {
+                check(store.installed(model)) { "Tensor model is not installed." }
+                if (Process.is64Bit()) LocalNative.releaseCachedModel()
+                _loaded.value = null
+                _running.value = id
+                try {
+                    setStatus(id, "Loading Tensor G5 TPU")
+                    tensor.load(id, store.file(id), limits.context)
+                    _loaded.value = id
+                    setStatus(id, "Ready · Tensor G5 TPU")
+                } catch (e: Exception) { setStatus(id, e.message ?: "TPU load failed"); throw e }
+                finally { _running.value = null }
+                return@withLock
+            }
+            if (tensor.release()) _loaded.value = null
             val experimental = com.androidharness.app.data.SettingsRepository(context).settings.first().localModelExperimental
             val useGpu = LocalAccelerationPolicy.useGpu(experimental, limits.backend,
                 experimental && limits.backend != LocalBackend.CPU && runCatching { gpuSupport.device().isNotBlank() }.getOrDefault(false))
@@ -552,10 +625,12 @@ class LocalModelManager(private val context: Context) {
 
     suspend fun benchmark(id: String, mode: LocalBenchmarkMode, onUpdate: (LocalBenchmarkProgress) -> Unit) = withContext(Dispatchers.IO) {
         val model = requireNotNull(find(id)) { "Unknown local model." }
+        require(model.format != LocalModelFormat.LITERT_LM) { "GGUF benchmarks do not support LiteRT-LM yet." }
         val limits = limits(id)
         limits.validate()
         confirmResources(model, limits)
         inference.withLock {
+            if (tensor.release()) _loaded.value = null
             val counts = localBenchmarkThreadCounts(device().cores, limits.threads, limits.promptThreads ?: limits.threads)
             val backends = when (mode) {
                 LocalBenchmarkMode.CPU -> listOf(LocalBackend.CPU)
@@ -658,7 +733,8 @@ class LocalModelManager(private val context: Context) {
         val limits = withContext(Dispatchers.IO) { limits(id) }
         limits.validate()
         confirmResources(model, limits)
-        return inference.withLock { generateLocked(id, model, limits, roles, contents, outputCap, emitBytes) }
+        require(model.format != LocalModelFormat.LITERT_LM) { "Use chat generation for LiteRT-LM models." }
+        return inference.withLock { if (tensor.release()) _loaded.value = null; generateLocked(id, model, limits, roles, contents, outputCap, emitBytes) }
     }
 
     private suspend fun generateLocked(
@@ -712,7 +788,31 @@ class LocalModelManager(private val context: Context) {
         val limits = withContext(Dispatchers.IO) { limits(id) }
         limits.validate()
         confirmResources(model, limits)
-        return inference.withLock { generateChatLocked(id, model, limits, request, images, outputCap, cacheKey, emitBytes) }
+        return inference.withLock {
+            if (model.format == LocalModelFormat.LITERT_LM) {
+                check(store.installed(model)) { "Tensor model is not installed." }
+                if (Process.is64Bit()) LocalNative.releaseCachedModel()
+                _loaded.value = null
+                _running.value = id
+                try {
+                    setStatus(id, "Running · Tensor G5 TPU")
+                    val result = tensor.generate(id, store.file(id), limits, request, images, outputCap)
+                    _loaded.value = id
+                    result.first.takeIf { it.isNotEmpty() }?.let { text ->
+                        emitBytes(kotlinx.serialization.json.JsonObject(mapOf("text" to kotlinx.serialization.json.JsonPrimitive(text))).toString().toByteArray())
+                    }
+                    setStatus(id, "Ready · Tensor G5 TPU")
+                    result.second
+                } catch (e: Exception) {
+                    tensor.release()
+                    setStatus(id, if (e is CancellationException) "Stopped" else e.message ?: "TPU inference failed")
+                    throw e
+                } finally { _running.value = null }
+            } else {
+                if (tensor.release()) _loaded.value = null
+                generateChatLocked(id, model, limits, request, images, outputCap, cacheKey, emitBytes)
+            }
+        }
     }
 
     private suspend fun generateChatLocked(
