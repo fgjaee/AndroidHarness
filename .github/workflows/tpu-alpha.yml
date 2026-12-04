@@ -61,7 +61,7 @@ jobs:
               import hashlib, gzip, json
               for abi in ("arm64-v8a", "x86_64"):
                   spec = json.loads(z.read(f"assets/gpu-runtime/{abi}.json"))
-                  package = z.read(f"assets/gpu-runtime/{spec['asset']}")
+                  package = z.read(f"assets/gpu-runtime/{spec['asset']}.pack")
                   library = gzip.decompress(package)
                   assert spec["abi"] == abi
                   assert len(package) == spec["downloadBytes"]
