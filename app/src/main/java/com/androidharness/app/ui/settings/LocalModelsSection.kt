@@ -123,6 +123,9 @@ private fun ColumnScope.LocalModelsContent(container: AppContainer, scrollConten
         uri?.let { importFiles(it, LocalModelFormat.GGUF) }
     }
 
+    val tpuPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { importFiles(it, LocalModelFormat.LITERT_LM) }
+    }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { importFiles(it, LocalModelFormat.SAFETENSORS) }
     }
@@ -257,8 +260,8 @@ private fun ColumnScope.LocalModelsContent(container: AppContainer, scrollConten
                     catch (e: Exception) { if (!e.message.orEmpty().contains("stopped", ignoreCase = true)) message = e.message }
                     finally { busy = null }
                 }
-            }, onSettings = { editing = model }, onDetails = { details = model },
-            onImageSupport = if (model.custom) ({ projectorModel = model }) else null,
+            }, onSettings = if (model.format == LocalModelFormat.LITERT_LM) null else ({ editing = model }), onDetails = { details = model },
+            onImageSupport = if (model.custom && model.format != LocalModelFormat.LITERT_LM) ({ projectorModel = model }) else null,
             onRemove = { removing = model }, onStop = {
                 scope.launch {
                     busy = model.id
@@ -308,6 +311,7 @@ private fun ColumnScope.LocalModelsContent(container: AppContainer, scrollConten
                 }
             })
     }
+    OutlinedButton(onClick = { tpuPicker.launch(arrayOf("*/*")) }, enabled = importJob == null && busy == null, modifier = Modifier.fillMaxWidth()) { Text("Import Tensor G5 .litertlm (experimental)") }
     LocalExperimentalSwitch(container)
     if (experimental) LocalGpuSupportCard(manager)
     }
@@ -325,9 +329,9 @@ private fun ColumnScope.LocalModelsContent(container: AppContainer, scrollConten
         exit = fadeOut(expressiveEffectsSpec()) + shrinkVertically(expressiveSpatialSpec())) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     SecondaryTabRow(selectedTabIndex = format.ordinal, divider = {}) {
-        LocalModelFormat.entries.forEach { option ->
+        LocalModelFormat.entries.filter { it != LocalModelFormat.LITERT_LM }.forEach { option ->
             Tab(selected = format == option, onClick = { format = option }, text = {
-                Text(when (option) { LocalModelFormat.GGUF -> "GGUF"; LocalModelFormat.SAFETENSORS -> "Safetensors" })
+                Text(when (option) { LocalModelFormat.GGUF -> "GGUF"; LocalModelFormat.SAFETENSORS -> "Safetensors"; LocalModelFormat.LITERT_LM -> "LiteRT-LM TPU" })
             })
         }
     }
@@ -338,6 +342,7 @@ private fun ColumnScope.LocalModelsContent(container: AppContainer, scrollConten
         OutlinedButton(onClick = { when (format) {
             LocalModelFormat.GGUF -> filePicker.launch(arrayOf("*/*"))
             LocalModelFormat.SAFETENSORS -> folderPicker.launch(null)
+            LocalModelFormat.LITERT_LM -> tpuPicker.launch(arrayOf("*/*"))
         } },
             enabled = importJob == null, modifier = Modifier.weight(1f)) {
             Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
@@ -475,6 +480,7 @@ internal fun LocalModelCard(model: LocalModelSpec, context: Int, device: LocalDe
                                 when (model.format) {
                                     LocalModelFormat.GGUF -> R.string.settings_local_models_format_gguf
                                     LocalModelFormat.SAFETENSORS -> R.string.settings_local_models_format_safetensors
+                                    LocalModelFormat.LITERT_LM -> R.string.settings_local_models_format_litert
                                 },
                             ),
                         ),
