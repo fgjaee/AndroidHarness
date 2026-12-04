@@ -53,3 +53,6 @@ Official main (2fa9aa7) supports GGUF/safetensors and CPU/Vulkan; NPU driver dis
 
 ## CI correction — build 4
 Run 47364090443 passed Kotlin compilation and executed 2,605 tests; 30 failures were exclusively LocalizationResourcesTest. The new settings_local_models_format_litert string was translatable but had no localized entries. Commit c6fe0fa25a90d34d35f078b79259380364cdfb9b makes the label the invariant technical name "LiteRT-LM / TPU" (nontranslatable); the experimental warning remains elsewhere. No tests disabled, no inference functionality removed. The full suite and APK packaging still require successful verification on the next run.
+
+## Vulkan install HTTP 404 — December 4
+Installed TPU debug build attempted to fetch a content-addressed Vulkan artifact from the upstream developer's AH-GPU-Runtime release; our fork generates a different checksum and does not publish that exact file upstream. Fix: bundle both generated 64-bit Vulkan gzip packages in the APK, install offline using the existing bounded extraction, size, hash and read-only checks, remove WorkManager network requirement, and verify both APK asset manifests and payloads in CI. Version 4.1-tpu-dev.3 (42). Existing app data is retained on update with the same debug signer. GPU installation and hardware inference still need device confirmation; the TPU does not require Vulkan support.
