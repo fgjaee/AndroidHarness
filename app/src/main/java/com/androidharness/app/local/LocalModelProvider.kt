@@ -21,6 +21,23 @@ class LocalModelProvider(private val manager: LocalModelManager,
         try {
             val id = config.id.removePrefix(LocalModelCatalog.PROVIDER_PREFIX)
             check(config.model == config.id) { "Choose this provider's installed model. Other model IDs cannot run locally." }
+            if (NanoProvider.isNano(id)) {
+                val enabled = agentContextEnabled()
+                require(!enabled || tools.isEmpty()) { "AICore does not expose native tool calling. Choose a LiteRT TPU model for agent tasks, or turn off local model system instructions and tools for plain chat." }
+                val history = LocalChatCodec.plainChatMessages(messages)
+                val images = history.flatMap { it.imageData }
+                require(images.size <= 1) { "AICore supports one image per request. Use LiteRT TPU for multi-image chat." }
+                val prompt = buildString {
+                    if (enabled && systemPrompt.isNotBlank()) append("System: ").append(systemPrompt).append("\\n")
+                    history.forEach { append(it.role.name).append(": ").append(it.text).append("\\n") }
+                    append("ASSISTANT:")
+                }
+                val image = images.singleOrNull()?.let { android.util.Base64.decode(it.base64, android.util.Base64.DEFAULT) }
+                val answer = manager.generateNano(id, prompt, image, options.maxOutputTokens.coerceIn(1, 1024))
+                if (answer.isNotEmpty()) emit(StreamEvent.TextDelta(answer))
+                emit(StreamEvent.Done("stop"))
+                return@flow
+            }
             val limits = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { manager.limits(id) }
             val mode = limits.thinkingMode
             val requested = options.resolveThinking(config)
