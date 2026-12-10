@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - main
+      - claude/pensive-cray-vvbmlf
     paths:
       - "app/**"
       - ".github/workflows/nightly.yml"
@@ -19,13 +20,15 @@ permissions:
   contents: write
 
 concurrency:
-  group: nightly-build
+  group: nightly-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   # Scheduled runs skip the full build when main has no commit in the last
   # 26 hours, so an idle repository does not spend Actions minutes nightly.
   changed:
+    # Development-branch pushes only build on an explicit commit marker.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[build apk]')
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.check.outputs.build }}
@@ -107,6 +110,7 @@ jobs:
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Publish matching optional GPU packages
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GPU_RUNTIME_PUBLISH_TOKEN }}
         run: |
