@@ -1446,11 +1446,18 @@ class AgentEngine(
                 toolCallId = call.id, toolName = call.name, isError = true)))
             return blocked
         }
+        LoopGuard.check(deterministicFailures, call.name, signature)?.let { note ->
+            val blocked = ToolResult(false, note)
+            emitEvent(AgentEvent.ToolMessageCommitted(ChatMessage(role = Role.TOOL, text = blocked.output,
+                toolCallId = call.id, toolName = call.name, isError = true)))
+            return blocked
+        }
         val result = executeWithPermission(
             call, mode, sessionAllowedTools, workspace, sessionId, turnId, agentMode,
             requestOptions, config, apiKey, registry, resolveSubagentModel, emitEvent,
         )
         immutableToolFailureHint(result)?.let { deterministicFailures[signature] = it }
+        LoopGuard.record(deterministicFailures, call.name, signature, call.id, result)
         return result
     }
 
