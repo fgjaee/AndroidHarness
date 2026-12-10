@@ -92,4 +92,30 @@ class StatsDataTest {
         assertEquals(0.5, lifetime.reportedShare!!, 1e-9)
         assertNull(StatsBundle().reportedShare)
     }
+
+    @Test fun tasksGroupByTurnAcrossModelsAndAsideRequestsGroupPerChat() {
+        val rows = listOf(
+            com.androidharness.app.data.db.TaskUsagePojo("c1", "t1", "P", "main", 9000, 900, 8000, 0, 6, startedAt = 10, endedAt = 50, prompt = "\nFix the build\nthen run tests"),
+            com.androidharness.app.data.db.TaskUsagePojo("c1", "t1", "P", "sub", 1000, 100, 0, 0, 2, startedAt = 20, endedAt = 60),
+            com.androidharness.app.data.db.TaskUsagePojo("c1", "btw:a", "P", "main", 300, 30, 0, 0, 1),
+            com.androidharness.app.data.db.TaskUsagePojo("c1", "btw:b", "P", "main", 200, 20, 0, 0, 1),
+            com.androidharness.app.data.db.TaskUsagePojo("c2", "goal:x", "P", "main", 100, 10, 0, 0, 1),
+            com.androidharness.app.data.db.TaskUsagePojo("c2", "t2", "P", "main", 50, 5, 0, 0, 1),
+        )
+        val tasks = taskBreakdown(rows, mapOf("c1" to "Build chat"))
+        val first = tasks.first()
+        assertEquals("t1", first.turnId)
+        assertEquals("Fix the build", first.label)
+        assertEquals("Build chat", first.chatTitle)
+        assertEquals(8L, first.requests)
+        assertEquals(10L, first.startedAt)
+        assertEquals(60L, first.endedAt)
+        assertEquals(10000L / 8, first.inputPerRequest)
+        val side = tasks.single { it.kind == TaskKind.SIDE_QUESTION }
+        assertEquals(2L, side.requests)
+        assertEquals("Side questions", side.label)
+        assertEquals(TaskKind.GOAL_CHECK, tasks.single { it.sessionId == "c2" && it.kind != TaskKind.TASK }.kind)
+        assertEquals("Task t2", tasks.single { it.turnId == "t2" }.label)
+        assertEquals(TaskKind.LIVE_MODE, taskKind("live:1"))
+    }
 }

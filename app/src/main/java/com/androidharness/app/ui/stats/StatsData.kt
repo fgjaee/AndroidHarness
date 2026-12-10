@@ -3,6 +3,7 @@ package com.androidharness.app.ui.stats
 import com.androidharness.app.data.db.ModelUsagePojo
 import com.androidharness.app.data.db.SessionEntity
 import com.androidharness.app.data.db.StatsUsagePojo
+import com.androidharness.app.data.db.TaskUsagePojo
 import java.time.Instant
 import java.time.ZoneId
 
@@ -94,4 +95,56 @@ internal fun statsSnapshot(
             peakCacheWriteTokens = modelRows.sumOf { it.peakCacheWriteTokens })
     }.sortedByDescending { it.totalTokens }
     return StatsSnapshot(bundle, models, sessionBreakdown(rows, titles))
+}
+
+/** What started a usage group: a task run or one of the requests made beside it. */
+internal enum class TaskKind { TASK, SIDE_QUESTION, GOAL_CHECK, LIVE_MODE }
+
+internal fun taskKind(turnId: String): TaskKind = when {
+    turnId.startsWith("btw:") -> TaskKind.SIDE_QUESTION
+    turnId.startsWith("goal:") -> TaskKind.GOAL_CHECK
+    turnId.startsWith("live:") -> TaskKind.LIVE_MODE
+    else -> TaskKind.TASK
+}
+
+/** One task's usage (all models), labeled with its first prompt and chat title. */
+internal data class TaskUsage(
+    val sessionId: String,
+    val turnId: String,
+    val kind: TaskKind,
+    val label: String,
+    val chatTitle: String,
+    val rows: List<TaskUsagePojo>,
+) {
+    val input: Long get() = rows.sumOf { it.inputTokens }
+    val output: Long get() = rows.sumOf { it.outputTokens }
+    val cached: Long get() = rows.sumOf { it.cachedTokens }
+    val requests: Long get() = rows.sumOf { it.requests }
+    val startedAt: Long get() = rows.minOf { it.startedAt }
+    val endedAt: Long get() = rows.maxOf { it.endedAt }
+    val hitRate: Double? get() = if (input > 0) cached.toDouble() / input else null
+    val inputPerRequest: Long? get() = if (requests > 0) input / requests else null
+}
+
+/**
+ * Tasks with usage in the window, largest first. Side questions, goal checks and
+ * Live Mode turns are grouped per chat so the list shows real tasks first.
+ */
+internal fun taskBreakdown(rows: List<TaskUsagePojo>, titles: Map<String, String>, limit: Int = 10): List<TaskUsage> {
+    val grouped = rows.groupBy { row ->
+        val kind = taskKind(row.turnId)
+        if (kind == TaskKind.TASK) row.sessionId to row.turnId else row.sessionId to kind.name
+    }
+    return grouped.map { (key, taskRows) ->
+        val kind = taskKind(taskRows.first().turnId)
+        val chat = titles[key.first]?.takeIf { it.isNotBlank() } ?: "Chat ${key.first.take(8)}"
+        val label = when (kind) {
+            TaskKind.TASK -> taskRows.firstNotNullOfOrNull { it.prompt?.lineSequence()?.firstOrNull { line -> line.isNotBlank() }?.trim() }
+                ?.take(80) ?: "Task ${key.second.take(8)}"
+            TaskKind.SIDE_QUESTION -> "Side questions"
+            TaskKind.GOAL_CHECK -> "Goal checks"
+            TaskKind.LIVE_MODE -> "Live Mode"
+        }
+        TaskUsage(key.first, key.second, kind, label, chat, taskRows)
+    }.sortedByDescending { it.input + it.output }.take(limit)
 }

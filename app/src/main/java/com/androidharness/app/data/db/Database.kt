@@ -289,6 +289,28 @@ data class StatsUsagePojo(
     val reportedRequests: Long = 0,
 )
 
+/** Usage of one task (one turnId) on one model in a time window, with the prompt that started it. */
+data class TaskUsagePojo(
+    val sessionId: String,
+    val turnId: String,
+    val providerName: String,
+    val model: String,
+    val inputTokens: Long,
+    val outputTokens: Long,
+    val cachedTokens: Long,
+    val cacheWriteTokens: Long,
+    val requests: Long,
+    val reportedRequests: Long = 0,
+    val startedAt: Long = 0,
+    val endedAt: Long = 0,
+    val peakInputTokens: Long = 0,
+    val peakOutputTokens: Long = 0,
+    val peakCachedTokens: Long = 0,
+    val peakCacheWriteTokens: Long = 0,
+    /** First user message of the task, shortened; null for side questions and checks. */
+    val prompt: String? = null,
+)
+
 /** Aggregated per (provider, model) usage within a time window. */
 data class ModelUsagePojo(    val providerName: String,
     val model: String,
@@ -747,6 +769,22 @@ interface HarnessDao {
             "GROUP BY sessionId, providerName, model"
     )
     fun statsUsageBetween(since: Long, until: Long): Flow<List<StatsUsagePojo>>
+
+    @Query(
+        "SELECT u.sessionId AS sessionId, u.turnId AS turnId, u.providerName AS providerName, u.model AS model, " +
+            "SUM(u.inputTokens) AS inputTokens, SUM(u.outputTokens) AS outputTokens, SUM(u.cachedTokens) AS cachedTokens, " +
+            "SUM(u.cacheWriteTokens) AS cacheWriteTokens, COUNT(*) AS requests, SUM(u.cacheReported) AS reportedRequests, " +
+            "MIN(u.createdAt) AS startedAt, MAX(u.createdAt) AS endedAt, " +
+            "SUM(CASE WHEN " + PEAK_WINDOW_SQL + " THEN u.inputTokens ELSE 0 END) AS peakInputTokens, " +
+            "SUM(CASE WHEN " + PEAK_WINDOW_SQL + " THEN u.outputTokens ELSE 0 END) AS peakOutputTokens, " +
+            "SUM(CASE WHEN " + PEAK_WINDOW_SQL + " THEN u.cachedTokens ELSE 0 END) AS peakCachedTokens, " +
+            "SUM(CASE WHEN " + PEAK_WINDOW_SQL + " THEN u.cacheWriteTokens ELSE 0 END) AS peakCacheWriteTokens, " +
+            "(SELECT substr(m.text, 1, 160) FROM messages m WHERE m.sessionId = u.sessionId AND m.turnId = u.turnId " +
+            "AND m.role = 'USER' ORDER BY m.createdAt LIMIT 1) AS prompt " +
+            "FROM usage_events u WHERE u.createdAt >= :since AND u.createdAt < :until AND u.turnId IS NOT NULL " +
+            "GROUP BY u.sessionId, u.turnId, u.providerName, u.model"
+    )
+    fun taskUsageBetween(since: Long, until: Long): Flow<List<TaskUsagePojo>>
 
     @Query(
         "SELECT providerName, model, SUM(inputTokens) AS inputTokens, " +

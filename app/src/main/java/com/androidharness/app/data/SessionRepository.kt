@@ -819,6 +819,10 @@ class SessionRepository(
     fun statsUsageBetween(since: Long, until: Long): Flow<List<com.androidharness.app.data.db.StatsUsagePojo>> =
         db.dao().statsUsageBetween(since, until)
 
+    /** Per-task (turnId) usage rows in a window, split by model so each part can be priced. */
+    fun taskUsageBetween(since: Long, until: Long): Flow<List<com.androidharness.app.data.db.TaskUsagePojo>> =
+        db.dao().taskUsageBetween(since, until)
+
     suspend fun setCompaction(sessionId: String, summary: String, before: Long) {
         db.dao().setCompaction(sessionId, summary, before)
     }

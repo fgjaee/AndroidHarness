@@ -35,4 +35,6 @@
     <string name="stats_efficiency_note" translatable="false">Costs are estimates from list prices. Provider-reported cache is the share of requests whose cached-token counts came from the provider\'s usage report; the rest are estimated by the app.</string>
     <string name="stats_by_conversation" translatable="false">By conversation</string>
     <string name="stats_conversation_line" translatable="false">%1$s tokens · %2$s req · %3$s%% cached</string>
+    <string name="stats_by_task" translatable="false">By task</string>
+    <string name="stats_task_line" translatable="false">%1$s tokens · %2$s req · %3$s/req · %4$s%% cached</string>
 </resources>

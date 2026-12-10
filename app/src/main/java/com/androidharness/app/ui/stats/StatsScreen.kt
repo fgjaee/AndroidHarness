@@ -38,7 +38,8 @@ import kotlinx.coroutines.flow.combine
 import com.androidharness.app.ui.common.TextButton
 
 private enum class StatsSort(val label: String) { TOKENS("Tokens"), PRICE("Price"), REQUESTS("Requests") }
-private data class UsageView(val stats: StatsSnapshot = StatsSnapshot(), val code: CodeActivityTotals = CodeActivityTotals())
+private data class UsageView(val stats: StatsSnapshot = StatsSnapshot(), val code: CodeActivityTotals = CodeActivityTotals(),
+    val tasks: List<TaskUsage> = emptyList())
 
 @Composable
 fun StatsScreen(container: AppContainer, onBack: () -> Unit) = StatsScreen(container.sessions, onBack)
@@ -58,8 +59,10 @@ internal fun StatsScreen(repository: SessionRepository, onBack: () -> Unit) {
     }
     val window = range.window(now)
     val flow = remember(repository, window, range) {
-        combine(repository.sessions, repository.statsUsageBetween(window.since, window.until), repository.codeActivityBetween(window.since, window.until)) { sessions, usage, code ->
-            UsageView(statsSnapshot(usage, sessions.takeIf { range == StatsRange.LIFETIME }, sessions.associate { it.id to it.title }), code)
+        combine(repository.sessions, repository.statsUsageBetween(window.since, window.until), repository.codeActivityBetween(window.since, window.until),
+            repository.taskUsageBetween(window.since, window.until)) { sessions, usage, code, tasks ->
+            val titles = sessions.associate { it.id to it.title }
+            UsageView(statsSnapshot(usage, sessions.takeIf { range == StatsRange.LIFETIME }, titles), code, taskBreakdown(tasks, titles))
         }
     }
     val view = key(window, range) { flow.collectAsStateWithLifecycle(initialValue = UsageView()).value }
@@ -205,6 +208,26 @@ internal fun StatsScreen(repository: SessionRepository, onBack: () -> Unit) {
                             Text(uiContext.getString(R.string.stats_conversation_line, formatTokenCount(session.input + session.output), session.requests.toString(),
                                 session.hitRate?.let { "%.0f".format(it * 100) } ?: "—"), fontFamily = HarnessMono, style = MaterialTheme.typography.bodySmall)
                             Text(sessionCost?.let { (if (prices.any { it == null }) "≥ " else "≈ ") + "$${"%.2f".format(it)}" } ?: uiContext.getString(R.string.ui_price_unavailable),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (view.tasks.isNotEmpty()) UsageCard {
+                Text(uiContext.getString(R.string.stats_by_task), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                view.tasks.forEachIndexed { index, task ->
+                    if (index > 0) HorizontalDivider(color = scheme.outlineVariant.copy(alpha = .45f))
+                    val prices = task.rows.map { estimateRow(it.providerName, it.model, it.inputTokens, it.outputTokens, it.cachedTokens,
+                        it.cacheWriteTokens, it.peakInputTokens, it.peakOutputTokens, it.peakCachedTokens, it.peakCacheWriteTokens) }
+                    val taskCost = prices.filterNotNull().takeIf { it.isNotEmpty() }?.sum()
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(task.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(task.chatTitle, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(uiContext.getString(R.string.stats_task_line, formatTokenCount(task.input + task.output), task.requests.toString(),
+                                task.inputPerRequest?.let { formatTokenCount(it) } ?: "—", task.hitRate?.let { "%.0f".format(it * 100) } ?: "—"),
+                                fontFamily = HarnessMono, style = MaterialTheme.typography.bodySmall)
+                            Text(taskCost?.let { (if (prices.any { it == null }) "≥ " else "≈ ") + "$${"%.3f".format(it)}" } ?: uiContext.getString(R.string.ui_price_unavailable),
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
