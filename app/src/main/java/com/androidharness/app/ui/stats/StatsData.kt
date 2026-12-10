@@ -31,14 +31,46 @@ internal data class StatsBundle(
     val sessionCount: Int = 0,
     /** Best session cache hit rate from usage in the selected window. */
     val peakHitRate: Double? = null,
+    /** Requests whose cache numbers the provider reported; the rest are app estimates. */
+    val reportedRequests: Long = 0,
+    /** Requests with a dated usage row; Lifetime totals can also include older undated session totals. */
+    val datedRequests: Long = requests,
 ) {
     val freshInput: Long get() = (input - cached - cacheWrite).coerceAtLeast(0)
+    val inputPerRequest: Long? get() = if (requests > 0) input / requests else null
+    val outputPerRequest: Long? get() = if (requests > 0) output / requests else null
+    /** Share of requests with provider-reported cache usage, or null without dated requests. */
+    val reportedShare: Double? get() = if (datedRequests > 0) reportedRequests.toDouble() / datedRequests else null
 }
 
-internal data class StatsSnapshot(val bundle: StatsBundle = StatsBundle(), val byModel: List<ModelUsagePojo> = emptyList())
+/** One conversation's usage in the window; [rows] keep the per-model split for pricing. */
+internal data class SessionUsage(val sessionId: String, val title: String, val rows: List<StatsUsagePojo>) {
+    val input: Long get() = rows.sumOf { it.inputTokens }
+    val output: Long get() = rows.sumOf { it.outputTokens }
+    val cached: Long get() = rows.sumOf { it.cachedTokens }
+    val requests: Long get() = rows.sumOf { it.requests }
+    val hitRate: Double? get() = if (input > 0) cached.toDouble() / input else null
+}
+
+internal data class StatsSnapshot(
+    val bundle: StatsBundle = StatsBundle(),
+    val byModel: List<ModelUsagePojo> = emptyList(),
+    val bySession: List<SessionUsage> = emptyList(),
+)
+
+/** Conversations with dated usage in the window, largest first. Deleted chats keep their usage under a short id. */
+internal fun sessionBreakdown(rows: List<StatsUsagePojo>, titles: Map<String, String>, limit: Int = 10): List<SessionUsage> =
+    rows.groupBy { it.sessionId }
+        .map { (id, sessionRows) -> SessionUsage(id, titles[id]?.takeIf { it.isNotBlank() } ?: "Chat ${id.take(8)}", sessionRows) }
+        .sortedByDescending { it.input + it.output }
+        .take(limit)
 
 /** The hero, breakdown and cache metrics share one dated request snapshot. */
-internal fun statsSnapshot(rows: List<StatsUsagePojo>, lifetimeSessions: List<SessionEntity>? = null): StatsSnapshot {
+internal fun statsSnapshot(
+    rows: List<StatsUsagePojo>,
+    lifetimeSessions: List<SessionEntity>? = null,
+    titles: Map<String, String> = emptyMap(),
+): StatsSnapshot {
     // Older versions saved only session totals. Keep them in Lifetime without
     // inventing dates for those requests or attributing them to a recent chat touch.
     val totals = lifetimeSessions?.map { s ->
@@ -51,7 +83,7 @@ internal fun statsSnapshot(rows: List<StatsUsagePojo>, lifetimeSessions: List<Se
         sessionTotals.size, sessionTotals.values.mapNotNull { session ->
             val input = session.sumOf { it.inputTokens }
             if (input > 0) session.sumOf { it.cachedTokens }.toDouble() / input else null
-        }.maxOrNull())
+        }.maxOrNull(), rows.sumOf { it.reportedRequests }, rows.sumOf { it.requests })
     val models = rows.groupBy { it.providerName to it.model }.map { (identity, modelRows) ->
         ModelUsagePojo(identity.first, identity.second, modelRows.sumOf { it.inputTokens },
             modelRows.sumOf { it.outputTokens }, modelRows.sumOf { it.cachedTokens },
@@ -61,5 +93,5 @@ internal fun statsSnapshot(rows: List<StatsUsagePojo>, lifetimeSessions: List<Se
             peakCachedTokens = modelRows.sumOf { it.peakCachedTokens },
             peakCacheWriteTokens = modelRows.sumOf { it.peakCacheWriteTokens })
     }.sortedByDescending { it.totalTokens }
-    return StatsSnapshot(bundle, models)
+    return StatsSnapshot(bundle, models, sessionBreakdown(rows, titles))
 }

@@ -285,6 +285,8 @@ data class StatsUsagePojo(
     val peakOutputTokens: Long = 0,
     val peakCachedTokens: Long = 0,
     val peakCacheWriteTokens: Long = 0,
+    /** Requests whose cache counts came from the provider's usage report rather than an estimate. */
+    val reportedRequests: Long = 0,
 )
 
 /** Aggregated per (provider, model) usage within a time window. */
@@ -740,7 +742,7 @@ interface HarnessDao {
             "SUM(CASE WHEN " + PEAK_WINDOW_SQL + " THEN outputTokens ELSE 0 END) AS peakOutputTokens, " +
             "SUM(CASE WHEN " + PEAK_WINDOW_SQL + " THEN cachedTokens ELSE 0 END) AS peakCachedTokens, " +
             "SUM(CASE WHEN " + PEAK_WINDOW_SQL + " THEN cacheWriteTokens ELSE 0 END) AS peakCacheWriteTokens, " +
-            "COUNT(*) AS requests " +
+            "COUNT(*) AS requests, SUM(cacheReported) AS reportedRequests " +
             "FROM usage_events WHERE createdAt >= :since AND createdAt < :until " +
             "GROUP BY sessionId, providerName, model"
     )

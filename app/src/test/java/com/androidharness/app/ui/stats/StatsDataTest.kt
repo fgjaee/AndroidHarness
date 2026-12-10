@@ -66,4 +66,30 @@ class StatsDataTest {
     @Test fun emptyWindowHasNoRequestsSessionsOrCacheScore() {
         assertEquals(StatsSnapshot(), statsSnapshot(emptyList()))
     }
+
+    @Test fun conversationsAreRankedWithTitlesAndKeepPerModelRows() {
+        val rows = listOf(
+            StatsUsagePojo("small", "P", "m", 100, 10, 0, 0, 1, reportedRequests = 1),
+            StatsUsagePojo("big-chat-id-123", "P", "m", 5000, 500, 4000, 0, 3, reportedRequests = 3),
+            StatsUsagePojo("big-chat-id-123", "P", "sub", 1000, 100, 0, 0, 2),
+        )
+        val stats = statsSnapshot(rows, titles = mapOf("small" to "Fix build"))
+        assertEquals(listOf("big-chat-id-123", "small"), stats.bySession.map { it.sessionId })
+        assertEquals("Chat big-chat", stats.bySession.first().title)
+        assertEquals("Fix build", stats.bySession.last().title)
+        assertEquals(2, stats.bySession.first().rows.size)
+        assertEquals(5L, stats.bySession.first().requests)
+        assertEquals(4000.0 / 6000, stats.bySession.first().hitRate!!, 1e-9)
+        assertEquals(6100L / 6, stats.bundle.inputPerRequest)
+        assertEquals(4.0 / 6, stats.bundle.reportedShare!!, 1e-9)
+    }
+
+    @Test fun reportedShareUsesOnlyDatedRequestsInLifetime() {
+        val session = SessionEntity("c", "Old", 1, 100, totalInputTokens = 10000, requestCount = 50)
+        val dated = listOf(StatsUsagePojo("c", "P", "m", 100, 10, 50, 0, 2, reportedRequests = 1))
+        val lifetime = statsSnapshot(dated, listOf(session)).bundle
+        assertEquals(50L, lifetime.requests)
+        assertEquals(0.5, lifetime.reportedShare!!, 1e-9)
+        assertNull(StatsBundle().reportedShare)
+    }
 }

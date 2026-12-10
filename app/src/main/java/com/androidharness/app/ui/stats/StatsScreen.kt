@@ -59,17 +59,13 @@ internal fun StatsScreen(repository: SessionRepository, onBack: () -> Unit) {
     val window = range.window(now)
     val flow = remember(repository, window, range) {
         combine(repository.sessions, repository.statsUsageBetween(window.since, window.until), repository.codeActivityBetween(window.since, window.until)) { sessions, usage, code ->
-            UsageView(statsSnapshot(usage, sessions.takeIf { range == StatsRange.LIFETIME }), code)
+            UsageView(statsSnapshot(usage, sessions.takeIf { range == StatsRange.LIFETIME }, sessions.associate { it.id to it.title }), code)
         }
     }
     val view = key(window, range) { flow.collectAsStateWithLifecycle(initialValue = UsageView()).value }
     val bundle = view.stats.bundle
-    val models = view.stats.byModel.map { row -> row to com.androidharness.app.llm.ModelPrices.estimateSplit(
-        model = row.model, totalInputTokens = row.inputTokens, outputTokens = row.outputTokens,
-        cachedTokens = row.cachedTokens, cacheWriteTokens = row.cacheWriteTokens,
-        peakInputTokens = row.peakInputTokens, peakOutputTokens = row.peakOutputTokens,
-        peakCachedTokens = row.peakCachedTokens, peakCacheWriteTokens = row.peakCacheWriteTokens,
-        providerKey = com.androidharness.app.llm.ModelsDev.providerKeyFor(row.providerName)) }
+    val models = view.stats.byModel.map { row -> row to estimateRow(row.providerName, row.model, row.inputTokens, row.outputTokens,
+        row.cachedTokens, row.cacheWriteTokens, row.peakInputTokens, row.peakOutputTokens, row.peakCachedTokens, row.peakCacheWriteTokens) }
     val knownPrices = models.mapNotNull { it.second }
     val cost = knownPrices.takeIf { it.isNotEmpty() }?.sum()
     val code = view.code
@@ -184,6 +180,37 @@ internal fun StatsScreen(repository: SessionRepository, onBack: () -> Unit) {
                 }
             }
             UsageCard {
+                Text(uiContext.getString(R.string.stats_efficiency_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    UsageMetric(uiContext.getString(R.string.stats_input_per_request), bundle.inputPerRequest?.let { formatTokenCount(it) } ?: "—", Modifier.weight(1f))
+                    UsageMetric(uiContext.getString(R.string.stats_output_per_request), bundle.outputPerRequest?.let { formatTokenCount(it) } ?: "—", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val perRequest = if (cost != null && bundle.datedRequests > 0 && knownPrices.size == models.size) cost / bundle.datedRequests else null
+                    UsageMetric(uiContext.getString(R.string.stats_cost_per_request), perRequest?.let { "$${"%.4f".format(it)}" } ?: "—", Modifier.weight(1f))
+                    UsageMetric(uiContext.getString(R.string.stats_cache_reported), bundle.reportedShare?.let { "${"%.0f".format(it * 100)}%" } ?: "—", Modifier.weight(1f))
+                }
+                Text(uiContext.getString(R.string.stats_efficiency_note), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
+            if (view.stats.bySession.isNotEmpty()) UsageCard {
+                Text(uiContext.getString(R.string.stats_by_conversation), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                view.stats.bySession.forEachIndexed { index, session ->
+                    if (index > 0) HorizontalDivider(color = scheme.outlineVariant.copy(alpha = .45f))
+                    val prices = session.rows.map { estimateRow(it.providerName, it.model, it.inputTokens, it.outputTokens, it.cachedTokens,
+                        it.cacheWriteTokens, it.peakInputTokens, it.peakOutputTokens, it.peakCachedTokens, it.peakCacheWriteTokens) }
+                    val sessionCost = prices.filterNotNull().takeIf { it.isNotEmpty() }?.sum()
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(session.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(uiContext.getString(R.string.stats_conversation_line, formatTokenCount(session.input + session.output), session.requests.toString(),
+                                session.hitRate?.let { "%.0f".format(it * 100) } ?: "—"), fontFamily = HarnessMono, style = MaterialTheme.typography.bodySmall)
+                            Text(sessionCost?.let { (if (prices.any { it == null }) "≥ " else "≈ ") + "$${"%.2f".format(it)}" } ?: uiContext.getString(R.string.ui_price_unavailable),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            UsageCard {
                 TextButton(onClick = { definitions = !definitions }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
                     Text(uiContext.getString(R.string.ui_how_usage_is_counted), Modifier.weight(1f), color = scheme.onSurface)
                     Icon(if (definitions) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
@@ -198,6 +225,15 @@ internal fun StatsScreen(repository: SessionRepository, onBack: () -> Unit) {
         }
     }
 }
+
+private fun estimateRow(provider: String, model: String, input: Long, output: Long, cached: Long, cacheWrite: Long,
+    peakInput: Long, peakOutput: Long, peakCached: Long, peakCacheWrite: Long): Double? =
+    com.androidharness.app.llm.ModelPrices.estimateSplit(
+        model = model, totalInputTokens = input, outputTokens = output,
+        cachedTokens = cached, cacheWriteTokens = cacheWrite,
+        peakInputTokens = peakInput, peakOutputTokens = peakOutput,
+        peakCachedTokens = peakCached, peakCacheWriteTokens = peakCacheWrite,
+        providerKey = com.androidharness.app.llm.ModelsDev.providerKeyFor(provider))
 
 @Composable
 private fun UsageCard(content: @Composable ColumnScope.() -> Unit) {
