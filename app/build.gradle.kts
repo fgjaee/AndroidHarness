@@ -69,7 +69,19 @@ android {
         if (hasNdk) {
             ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }
             externalNativeBuild {
-                cmake { arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", "-DHARNESS_GPU_OUTPUT=${layout.buildDirectory.dir("generated/gpuNative").get().asFile}") }
+                cmake {
+                    arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", "-DHARNESS_GPU_OUTPUT=${layout.buildDirectory.dir("generated/gpuNative").get().asFile}")
+                    // Optional: build from local checkouts instead of downloading the pinned
+                    // archives (offline or proxied builds). The folder holds llama/,
+                    // vulkan_headers/ and spirv_headers/ at the revisions pinned in CMakeLists.txt.
+                    providers.gradleProperty("harness.nativeSourcesDir").orNull?.let { dir ->
+                        val root = File(dir)
+                        require(root.isDirectory) { "harness.nativeSourcesDir is not a directory: $dir" }
+                        listOf("llama" to "LLAMA", "vulkan_headers" to "VULKAN_HEADERS", "spirv_headers" to "SPIRV_HEADERS").forEach { (folder, name) ->
+                            root.resolve(folder).takeIf { it.isDirectory }?.let { arguments += "-DFETCHCONTENT_SOURCE_DIR_$name=${it.absolutePath}" }
+                        }
+                    }
+                }
             }
         }
         // Instrumented tests drive the real WebView (screenshots, history,
