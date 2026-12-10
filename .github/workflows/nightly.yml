@@ -23,7 +23,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Scheduled runs skip the full build when main has no commit in the last
+  # 26 hours, so an idle repository does not spend Actions minutes nightly.
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Check for recent commits
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          if [ "$age" -lt 93600 ]; then echo "build=true" >> "$GITHUB_OUTPUT"; else echo "build=false" >> "$GITHUB_OUTPUT"; echo "No commit in the last 26 hours; skipping the nightly build."; fi
+
   build:
+    needs: changed
+    if: needs.changed.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -55,6 +73,25 @@ jobs:
         with:
           name: unit-test-report
           path: app/build/reports/tests/testDebugUnitTest
+
+      # Optional: sign with the same debug key as the APK already installed on
+      # the phone, so it updates in place and keeps app data. Store the existing
+      # signing-keys/debug.keystore as a base64 repository secret named
+      # DEBUG_KEYSTORE_BASE64 (standard debug keystore: alias androiddebugkey,
+      # passwords "android"). Without the secret the runner's own debug key is
+      # used, and installing over an existing copy fails with a signature
+      # mismatch. This step never generates a key.
+      - name: Restore stable debug keystore (optional)
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "${DEBUG_KEYSTORE_BASE64:-}" ]; then
+            echo "DEBUG_KEYSTORE_BASE64 is not set: this APK is signed with the runner's debug key."
+            exit 0
+          fi
+          mkdir -p signing-keys
+          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > signing-keys/debug.keystore
+          echo "Restored signing-keys/debug.keystore from the repository secret."
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
