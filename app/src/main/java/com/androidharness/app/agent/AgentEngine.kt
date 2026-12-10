@@ -471,6 +471,9 @@ class AgentEngine(
             .effectiveImageFrequency(conversation.imageFrequency, chatImageFrequency) == com.androidharness.app.data.ImageFrequency.ALWAYS
         val firstChatAnswer = history.count { it.role == Role.USER } <= 1
         var roundsWithoutTodoUpdate = 0
+        // The previous request's context estimate and compaction threshold, for adaptive trimming.
+        var lastEstimate = 0
+        var lastThreshold = 0
         suspend fun takeSteering(): Boolean {
             val messages = steering?.take().orEmpty()
             for (message in messages) {
@@ -498,7 +501,9 @@ class AgentEngine(
             // tool results and before the next request, so nothing in flight
             // is interrupted and the cached prefix stays unchanged.
             if (iterations > 1) takeSteering()
-            val shrunk = ContextHygiene.shrinkToolResults(working, ExecutionProfiles.policy(replySettings.executionProfile).hygiene)
+            // Trimming tightens once the previous request passed a share of the compaction threshold.
+            val shrunk = ContextHygiene.shrinkToolResults(working, ContextPressure.policyFor(
+                ExecutionProfiles.policy(replySettings.executionProfile).hygiene, lastEstimate, lastThreshold))
             working.clear()
             working.addAll(shrunk)
 
@@ -556,7 +561,24 @@ class AgentEngine(
             val autoCompactSetting = if (conversation.isChat) 0 else autoCompactTokens()
             val compactThreshold = budget.recovery.scaled(if (conversation.isChat) ChatContextPolicy.compactAt(budget.limit, requestOptions.maxOutputTokens)
                 else AutoCompaction.threshold(autoCompactSetting, budget.limit, requestOptions.maxOutputTokens))
-            val needsCompaction = budget.recovery.forceCompaction || estimate.total >= compactThreshold
+            var needsCompaction = budget.recovery.forceCompaction || estimate.total >= compactThreshold
+            lastEstimate = estimate.total
+            lastThreshold = compactThreshold
+            // Relief first: dropping repeated and old tool output is free, a summary costs a request
+            // and rebuilds the cached prefix. Summarize only when relief cannot make enough room.
+            if (needsCompaction && !budget.recovery.forceCompaction && !conversation.isChat && working.size > 1) {
+                val relieved = ContextPressure.relieve(working, ExecutionProfiles.policy(replySettings.executionProfile).hygiene)
+                val after = estimateContext(relieved, requestSystemPrompt + requestVolatile, tools, withBreakdown = true)
+                if (after.total < compactThreshold * ContextPressure.RELIEF_TARGET) {
+                    working.clear()
+                    working.addAll(relieved)
+                    needsCompaction = false
+                    lastEstimate = after.total
+                    emit(AgentEvent.Notice("Context trimmed instead of summarized: older tool output was shortened " +
+                        "(${estimate.total / 1000}K → ${after.total / 1000}K tokens). Full outputs stay available through read_tool_output."))
+                    emit(AgentEvent.EstimatedContext(after))
+                }
+            }
             if ((!localChat || agentContextEnabled) && needsCompaction && (conversation.isChat || working.size > 1)) {
                 // A setting the window cannot honor would otherwise look like compaction firing at random.
                 if (!budget.recovery.forceCompaction) AutoCompaction.loweredNotice(autoCompactSetting, compactThreshold, budget.limit)

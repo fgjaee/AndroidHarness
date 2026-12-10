@@ -2,6 +2,7 @@ package com.androidharness.app.benchmark
 
 import com.androidharness.app.agent.AutoCompaction
 import com.androidharness.app.agent.ContextHygiene
+import com.androidharness.app.agent.ContextPressure
 import com.androidharness.app.agent.ExecutionProfile
 import com.androidharness.app.agent.ExecutionProfiles
 import com.androidharness.app.agent.HygienePolicy
@@ -72,17 +73,25 @@ class RequestCostBenchmarkTest {
     // ---- Workloads ------------------------------------------------------------------
 
     private data class Round(val toolName: String, val args: Int, val output: Int, val errors: Boolean,
-                             val editsFile: Boolean, val updatesTodo: Boolean)
+                             val editsFile: Boolean, val updatesTodo: Boolean,
+                             /** Re-runs an earlier round's call with identical output (re-reading an unchanged file). */
+                             val repeatOf: Int? = null)
     private data class Workload(val name: String, val rounds: List<Round>)
 
-    private fun workload(name: String, seed: Int, rounds: Int, mix: List<Triple<String, IntRange, Double>>): Workload {
+    private fun workload(name: String, seed: Int, rounds: Int, mix: List<Triple<String, IntRange, Double>>, repeatRate: Double = 0.0): Workload {
         val r = Random(seed)
-        return Workload(name, List(rounds) { i ->
+        val list = mutableListOf<Round>()
+        repeat(rounds) { i ->
             val (tool, size, errorRate) = mix[r.nextInt(mix.size)]
-            Round(tool, args = 120 + r.nextInt(600), output = size.first + r.nextInt(size.last - size.first + 1),
+            val repeatable = list.withIndex().filter { !it.value.editsFile && it.value.repeatOf == null }
+            list += if (repeatRate > 0 && repeatable.isNotEmpty() && r.nextDouble() < repeatRate) {
+                val earlier = repeatable[r.nextInt(repeatable.size)]
+                earlier.value.copy(updatesTodo = i % 4 == 0, repeatOf = earlier.index)
+            } else Round(tool, args = 120 + r.nextInt(600), output = size.first + r.nextInt(size.last - size.first + 1),
                 errors = r.nextDouble() < errorRate, editsFile = tool == "edit_file" || tool == "write_file",
                 updatesTodo = i % 4 == 0)
-        })
+        }
+        return Workload(name, list)
     }
 
     private val workloads = listOf(
@@ -99,6 +108,9 @@ class RequestCostBenchmarkTest {
         workload("Long-running autonomous task", 6, 90, listOf(
             Triple("shell", 5_000..100_000, 0.4), Triple("read_file", 3_000..30_000, 0.0), Triple("grep", 1_000..12_000, 0.0),
             Triple("edit_file", 200..900, 0.0), Triple("read_logcat", 10_000..65_000, 0.4))),
+        workload("Repeated inspection (re-reads, status checks)", 7, 40, listOf(
+            Triple("read_file", 4_000..30_000, 0.0), Triple("shell", 2_000..20_000, 0.2), Triple("git_diff", 1_000..15_000, 0.0),
+            Triple("edit_file", 200..900, 0.0)), repeatRate = 0.35),
     )
 
     // ---- Synthetic content with measured sizes -----------------------------------
@@ -138,10 +150,13 @@ class RequestCostBenchmarkTest {
 
     // ---- Strategies ---------------------------------------------------------------
 
-    private data class Strategy(val label: String, val legacy: Boolean, val profile: ExecutionProfile)
+    private data class Strategy(val label: String, val legacy: Boolean, val profile: ExecutionProfile,
+                                /** Adaptive trimming and relief before compaction (ContextPressure). */
+                                val adaptive: Boolean = true)
 
     private data class Totals(var requests: Int = 0, var input: Long = 0, var cached: Long = 0, var output: Long = 0,
-                              var compactionRequests: Int = 0, var cost: Double = 0.0, var maxInput: Long = 0) {
+                              var compactionRequests: Int = 0, var cost: Double = 0.0, var maxInput: Long = 0,
+                              var reliefs: Int = 0) {
         val uncached get() = input - cached
         val hitRate get() = if (input == 0L) 0.0 else cached.toDouble() / input
     }
@@ -179,6 +194,7 @@ class RequestCostBenchmarkTest {
         val todos = mutableListOf<TodoItem>()
         var roundsWithoutTodo = 0
         var previous = ""
+        var lastEstimate = 0
 
         fun request(system: String, messages: List<ChatMessage>, out: Int, toolList: List<ToolSchema>) {
             val rendered = render(system, messages, toolList)
@@ -193,19 +209,35 @@ class RequestCostBenchmarkTest {
             t.cost += ModelPrices.estimateAt(model, input, out.toLong(), cachedTokens = cachedChars / 4L, atMillis = priceTime) ?: 0.0
         }
 
+        val toolTokens = tools.sumOf { it.description.length + it.parametersJson.toString().length } / 4
         for ((i, round) in w.rounds.withIndex()) {
-            val shrunk = ContextHygiene.shrinkToolResults(working, hygiene)
+            val roundHygiene = if (s.adaptive && !s.legacy) ContextPressure.policyFor(hygiene, lastEstimate, threshold) else hygiene
+            val shrunk = ContextHygiene.shrinkToolResults(working, roundHygiene)
             working.clear(); working.addAll(shrunk)
             val todoText = TodoPrompt.format(todos, roundsWithoutTodo)
-            val (system, messages) = if (s.legacy) {
+            fun compose(): Pair<String, List<ChatMessage>> = if (s.legacy) {
                 // Old layout: rebuilt every round, repo map re-read after edits, todo list in the system prompt.
                 (staticPrompt + repoMap(mapVersion, mapChars) + environment + (if (todoText.isBlank()) "" else "\n\n$todoText")) to working.toList()
             } else {
                 PromptLayout.compose(staticPrompt + startMap + environment, working.toList(), PromptLayout.block(listOf(todoText)))
             }
-            // Compaction, measured the way AgentEngine estimates context.
-            val estimate = (system.length + working.sumOf { it.text.length + it.toolCalls.sumOf { c -> c.argumentsJson.length } }) / 4 +
-                tools.sumOf { it.description.length + it.parametersJson.toString().length } / 4 + 256
+            // Measured the way AgentEngine estimates context.
+            fun estimateOf(system: String, msgs: List<ChatMessage>) =
+                (system.length + msgs.sumOf { it.text.length + it.toolCalls.sumOf { c -> c.argumentsJson.length } }) / 4 + toolTokens + 256
+            var (system, messages) = compose()
+            var estimate = estimateOf(system, working)
+            lastEstimate = estimate
+            if (s.adaptive && !s.legacy && estimate >= threshold && working.size > 8) {
+                val relieved = ContextPressure.relieve(working, hygiene)
+                val after = estimateOf(system, relieved)
+                if (after < threshold * ContextPressure.RELIEF_TARGET) {
+                    working.clear(); working.addAll(relieved)
+                    t.reliefs++
+                    compose().let { system = it.first; messages = it.second }
+                    estimate = after
+                    lastEstimate = after
+                }
+            }
             if (estimate >= threshold && working.size > 8) {
                 val keep = 8
                 val older = working.dropLast(keep)
@@ -229,7 +261,8 @@ class RequestCostBenchmarkTest {
             val callId = "call_$i"
             working += ChatMessage(role = Role.ASSISTANT, text = "", toolCalls = listOf(
                 ToolCallData(callId, round.toolName, JsonObject(mapOf("input" to JsonPrimitive(text(5_000 + i, round.args, false)))).toString())))
-            working += ChatMessage(role = Role.TOOL, text = text(i * 31 + w.name.length, round.output, round.errors),
+            val source = round.repeatOf ?: i
+            working += ChatMessage(role = Role.TOOL, text = text(source * 31 + w.name.length, round.output, round.errors),
                 toolCallId = callId, toolName = round.toolName)
             if (round.editsFile) mapVersion++
             if (round.updatesTodo) {
@@ -249,6 +282,7 @@ class RequestCostBenchmarkTest {
     @Test fun `request construction benchmark`() {
         val strategies = listOf(
             Strategy("Before (upstream 4.1)", legacy = true, profile = ExecutionProfile.BALANCED),
+            Strategy("Balanced, no adaptive trimming (first round)", legacy = false, profile = ExecutionProfile.BALANCED, adaptive = false),
             Strategy("Performance", legacy = false, profile = ExecutionProfile.PERFORMANCE),
             Strategy("Balanced (default)", legacy = false, profile = ExecutionProfile.BALANCED),
             Strategy("Economy (Lite Agent)", legacy = false, profile = ExecutionProfile.ECONOMY),
@@ -266,15 +300,15 @@ class RequestCostBenchmarkTest {
             val base = run(w, strategies.first())
             for (s in strategies) {
                 val r = if (s === strategies.first()) base else run(w, s)
-                sums.getValue(s).apply { requests += r.requests; input += r.input; cached += r.cached; output += r.output; cost += r.cost; compactionRequests += r.compactionRequests; maxInput = maxOf(maxInput, r.maxInput) }
-                report.append("| ${w.name} | ${s.label} | ${r.requests}${if (r.compactionRequests > 0) " (${r.compactionRequests} compaction)" else ""} | ${"%,d".format(r.input)} | ${"%,d".format(r.input / r.requests)} | ${"%,d".format(r.maxInput)} | ${"%.1f%%".format(r.hitRate * 100)} | ${"%,d".format(r.uncached)} | ${"$%.4f".format(r.cost)} | ${pct(r.input, base.input)} | ${pct(r.cost, base.cost)} |\n")
+                sums.getValue(s).apply { requests += r.requests; input += r.input; cached += r.cached; output += r.output; cost += r.cost; compactionRequests += r.compactionRequests; reliefs += r.reliefs; maxInput = maxOf(maxInput, r.maxInput) }
+                report.append("| ${w.name} | ${s.label} | ${r.requests}${if (r.compactionRequests > 0) " (${r.compactionRequests} compaction)" else ""}${if (r.reliefs > 0) " [${r.reliefs} trimmed instead]" else ""} | ${"%,d".format(r.input)} | ${"%,d".format(r.input / r.requests)} | ${"%,d".format(r.maxInput)} | ${"%.1f%%".format(r.hitRate * 100)} | ${"%,d".format(r.uncached)} | ${"$%.4f".format(r.cost)} | ${pct(r.input, base.input)} | ${pct(r.cost, base.cost)} |\n")
             }
         }
         val before = sums.getValue(strategies.first())
         report.append("\n## All workloads\n\n| Strategy | Requests | Input tok | Uncached input | Modeled cache hit | Est. cost | Input vs before | Uncached vs before | Cost vs before |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n")
         for (s in strategies) {
             val r = sums.getValue(s)
-            report.append("| ${s.label} | ${r.requests} | ${"%,d".format(r.input)} | ${"%,d".format(r.uncached)} | ${"%.1f%%".format(r.hitRate * 100)} | ${"$%.4f".format(r.cost)} | ${pct(r.input, before.input)} | ${pct(r.uncached, before.uncached)} | ${pct(r.cost, before.cost)} |\n")
+            report.append("| ${s.label} | ${r.requests}${if (r.compactionRequests > 0) " (${r.compactionRequests} compaction)" else ""} | ${"%,d".format(r.input)} | ${"%,d".format(r.uncached)} | ${"%.1f%%".format(r.hitRate * 100)} | ${"$%.4f".format(r.cost)} | ${pct(r.input, before.input)} | ${pct(r.uncached, before.uncached)} | ${pct(r.cost, before.cost)} |\n")
         }
         val out = File("build/reports/request-cost-benchmark.md")
         out.parentFile.mkdirs()
@@ -282,8 +316,10 @@ class RequestCostBenchmarkTest {
         println(report)
 
         // Guard rails so a regression in the layout shows up as a failing test.
-        val balanced = sums.getValue(strategies[2])
-        val economy = sums.getValue(strategies[3])
+        val firstRound = sums.getValue(strategies[1])
+        val balanced = sums.getValue(strategies[3])
+        val economy = sums.getValue(strategies[4])
+        assertTrue("Adaptive trimming should not cost more than the first round's Balanced", balanced.cost <= firstRound.cost * 1.001)
         assertTrue("Balanced should cost less than before", balanced.cost < before.cost)
         assertTrue("Balanced should send less uncached input than before", balanced.uncached < before.uncached)
         assertTrue("Economy should send the least input", economy.input < balanced.input)
