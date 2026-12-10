@@ -22,7 +22,17 @@ Nothing was force-pushed, nothing was merged into `main`, upstream was not merge
 | `f6706f0` | Loop guard and read-only Android diagnostics skill |
 | `d05328a` | Usage screen: per-request averages, provider-reported cache share, conversations |
 | `d0519cf` | CI: optional stable debug keystore, skip idle nightly builds |
-| (this commit) | HANDOFF.md, development checklist, saved benchmark report |
+| `14ddb33` | HANDOFF.md, development checklist, saved benchmark report |
+| `4e15f9e` | Profiles: documented request caps (60/120/250); safeguarded tools kept in Lite mode |
+| `18b5c5c` | Side questions, goal checks, Live Mode and hook prompts count toward spending |
+| `af12ab4` | Usage screen: per-task breakdown from `usage_events.turnId` |
+| `6548364` | Opt-in summary model for compaction (cheap substep routing) |
+| `f88f76a` | Adaptive context: tighter trimming under pressure, trim before summarizing |
+| `c2d6bc8` | Build: optional local sources for the native (NDK) build |
+| `0a43c9c` | Environment: backend capability dashboard |
+| `f5dc4f3` | Diagnostics: JSON report summaries and troubleshooting playbooks (`/troubleshoot`) |
+| `ef2632e` | Localization of every new string into the 21 app languages |
+| (this commit) | HANDOFF.md and checklist update for the second round |
 
 ## Architecture notes (the parts this work touched)
 
@@ -77,18 +87,85 @@ Already present: requests, total/fresh/cached/cache-write/output tokens, cache h
 - Scheduled nightly runs skip the build when `main` has no commit in the last 26 hours.
 - No GitHub Actions run was triggered by this work.
 
+## Second round (items 1–13 of the follow-up request)
+
+### 1. Per-task usage (`af12ab4`)
+`usage_events.turnId` is now grouped by `SessionDao.taskUsageBetween` (session, turn, provider, model). The Usage screen has a **By task** card: the ten costliest tasks in the period, labeled with the first line of the prompt that started them (first 160 chars read in SQL, 80 shown), with tokens, requests, cost per request and cache hit rate. Side questions (`btw:`), goal checks (`goal:`) and Live Mode (`live:`) are grouped per chat under their own label instead of appearing as tasks. Logic in `ui/stats/StatsData.kt` (`taskBreakdown`), tested in `StatsDataTest`.
+
+### 2. Backend capability dashboard (`0a43c9c`)
+Settings → Environment opens with **What the agent can run**: one row each for the app shell, the Linux environment (Termux packages), Shizuku, Wireless ADB and root, with live state (Ready / needs action / unavailable), what it unlocks and the next step. Read only: it never requests access; **Check again** re-probes connections like the Troubleshooting page does. The same summary is appended to `env_status` so the agent sees it. An external Termux app is detected through a `<queries>` entry for `com.termux` and reported separately (its files are private to Termux). Logic in `data/env/BackendCapabilities.kt` (`BackendCapabilitiesTest`, 7 tests). The row texts are English: they are shared with the agent-facing `env_status` output.
+
+### 3. Opt-in cheap substep routing (`6548364`)
+Settings → Agent → Cost controls → **Summary model (optional)**, off by default. When the user picks a provider and model, compaction summaries use it, with the context window capped at 64K. It is skipped, and the chat's own model summarizes with a visible notice, when the model has no key, is unavailable, fails, or costs more than the chat's model by catalog price (`SubstepRouting.decide`, 6 tests). It never escalates to a more expensive model and never changes the chat's main model. Fallback routing is disabled inside the summary call.
+
+### 4. Adaptive context and request reduction (`f88f76a`)
+`ContextPressure`: when the last request used 60% or more of the compaction threshold, old tool outputs are trimmed harder (fewer recent outputs kept in full, smaller stale and fresh limits). Before a non-chat run compacts, a relief pass dedupes repeated identical tool outputs (≥400 chars; the older copy becomes a pointer to the newer one and to `read_tool_output`) and trims old outputs; if that brings the request under 85% of the threshold, compaction (an extra model request) is skipped and a notice says so. Full outputs stay on disk.
+
+Benchmark (all workloads, see `docs/benchmarks/request-cost-benchmark.md`; a new "Repeated inspection" workload was added):
+
+| Strategy | Requests | Input tokens | Modeled cache hit | Est. cost vs before |
+| --- | ---: | ---: | ---: | ---: |
+| Before (upstream 4.1) | 231 | 18.13M | 43.9% | — ($3.17) |
+| Balanced without adaptive trimming | 240 (10 compactions) | 14.20M | 88.9% | −80% |
+| Balanced (default, adaptive) | 231 (0 compactions) | 13.20M | 90.4% | −83% |
+| Economy (Lite Agent) | 232 (5 compactions) | 4.92M | 86.2% | −90% |
+| Performance | 231 | 24.15M | 90.1% | −71% |
+
+On the long autonomous task, Balanced now needs no compaction request (10 before) and costs −87% vs upstream. The benchmark asserts adaptive Balanced never costs more than non-adaptive Balanced.
+
+### 5. Spending and request-limit coverage audit (`18b5c5c`)
+| Request source | Before | Now |
+| --- | --- | --- |
+| Main run requests, in-run compaction, foreground subagents | counted | counted |
+| Background subagents | ledger and budget, but not the task's request count | fully counted |
+| Side questions (`/btw`), Live Mode | usage stats only | also daily ledger and chat spend |
+| Goal checks | tokens only; could run past a spending limit | fully counted; stops with "Goal needs you: <limit>" when a limit is reached |
+| Plugin prompt hooks | not recorded at all | recorded, counted against task budget and limits |
+| Compaction with the summary model | — | counted like main compaction |
+| Retries | counted when the provider reports usage for the failed attempt (that is when it is billed); bounded by the retry policy | unchanged |
+| Automation planner (`AutomationAiPlanner`, user-initiated "plan this automation") | not recorded | **still not recorded** (open item) |
+| ChatGPT account probe (`ChatGptAccounts`) | not recorded | not recorded (a tiny connectivity check, open item) |
+
+### 6. Profile request caps (`4e15f9e`)
+The handoff said 60/120/250 but Balanced and Performance had no cap (0). Now `ExecutionProfile` sets 60 (Economy), 120 (Balanced), 250 (Performance) as named constants, the profile descriptions in the UI say so, and `ExecutionProfileTest` asserts them. A task's own request limit still overrides the profile default, and Resume after a pause is the explicit override.
+
+### 7. Economy mode permissions and capabilities (`4e15f9e`)
+Approvals, permission modes and hooks are enforced when a tool executes, not by which tools are offered, so Lite mode's smaller tool list cannot bypass them. Lite mode was missing tools that carry their own safeguards (approval cards, undo history, Android's storage-access prompt); these were added back: `create_dir`, `move_file`, `delete_file`, `file_history`, `file_restore`, `pkg_install`, `pkg_search`, `pkg_list`, `android_sdk_install`, `request_storage_access`, `skills_list`. A test checks every Lite tool name exists in the tool registry; another checks that `task` and browser tools stay out by design.
+
+### 8–9. Diagnostics reporting and troubleshooting templates (`f5dc4f3`)
+- `diagnose.sh` writes `<report>.json` next to each text report (schema 1: `topic`, `package`, `device`, `privilege`, `findings`, `unavailable`, `sections` with exit codes, `report`). The agent reads that small summary first; two runs give a before/after comparison. Values are JSON-escaped (tested with quotes and backslashes in the package argument).
+- Playbooks in `android-diagnostics/templates/`: storage full, battery drain, app crash, APK install failure, slow or hot phone, network. Each lists the topics to run, how to read the numbers, which fixes are safe, all in preview → ask → act → verify order. `report.md` fixes the report headings (Answer, Device and access, Measured, Inferred, Not checked, Recommended actions, Verification, Files).
+- New command `/troubleshoot <problem>` picks the matching playbook, checks `env_status` backend capabilities before using Shizuku or root, and asks one question when the problem is unclear.
+- `TroubleshootingTemplatesTest` (4 tests) checks the command parses, every named template exists, every playbook only uses real script topics and keeps the fix order, and runs the script under `/bin/sh` to validate the JSON.
+
+### 10. Localization (`ef2632e`)
+All 41 strings added on this branch are translatable and translated into the 21 app languages (formal/informal register matched to each locale's existing strings). Format arguments, `%%` and product names are preserved; resources compile for every locale and `LocalizationResourcesTest` passes (45 tests). Translations were written for this work and have not been reviewed by native speakers.
+
+### 11. NDK-enabled APK (`c2d6bc8`)
+- Built here with NDK 27.2.12479018, CMake 3.22.1 and `glslc`: `./gradlew :app:assembleDebug -Pharness.nativeSourcesDir=<dir>` → **BUILD SUCCESSFUL**. The APK (~152 MB) contains `libharness_local.so`, `libllama.so`, `libggml*.so` and `libmtmd.so` for arm64-v8a and x86_64; armeabi-v7a and x86 get the small "unavailable" stub, as upstream designs it. GPU runtime packages are produced under `app/build/outputs/gpuRuntime/debug/`.
+- This container could not download GitHub source tarballs (`codeload.github.com` refused for repositories outside this session), so `harness.nativeSourcesDir` was added: an optional Gradle property pointing at local checkouts in `llama/`, `vulkan_headers/`, `spirv_headers/` (pinned revisions from `app/src/main/cpp/CMakeLists.txt`). Without the property the build is unchanged and fetches as before (CI is unaffected).
+- **Signing**: the APK built here is signed with this container's auto-generated debug key (SHA-256 `ed510100…13cedb`), not yours. It will not update your installed copy. Your `signing-keys/debug.keystore` is not in the repository or this container; no key was generated or replaced. To produce an updatable APK, build on a machine that has the keystore, or add it as the `DEBUG_KEYSTORE_BASE64` secret and run the Debug build workflow manually (it installs the NDK itself).
+- Offline model support: the native library is what lets the app run GGUF models on the device; downloading and running a model still needs the phone.
+
+### 12. Tests and benchmarks added this round
+`ExecutionProfileTest` (+2), `SubstepRoutingTest` (6), `ContextPressureTest` (4), `StatsDataTest` (+1), `BackendCapabilitiesTest` (7), `TroubleshootingTemplatesTest` (4), `RequestCostBenchmarkTest` (new workload, adaptive strategy, guard rail).
+
+### 13. Remaining checklist items that need no hardware
+Done this round: per-task usage, backend card, substep routing, localization, NDK build. Still open without hardware: automation planner usage accounting; a CI run on this branch (deferred to save Actions minutes). Everything else open needs the phone.
+
 ## Test results (this container, JVM unit tests only)
 
 | Run | Result |
 | --- | --- |
 | Baseline (before changes) | 2,602 tests, 2 failed, 4 skipped |
-| After all changes (final full run, 2026-12-10) | 2,640 tests, 2 failed, 4 skipped |
+| After the first round (2026-12-10) | 2,640 tests, 2 failed, 4 skipped |
+| After the second round (2026-12-10) | 2,664 tests, 2 failed, 4 skipped |
 
-The 2 failures are the same `PickedFolderAccessTest` cases before and after. They are environmental: the container runs as root (uid 0), which ignores `setReadable(false)`/`setWritable(false)`. Expect them to pass on CI and on a non-root machine.
+The 2 failures are the same `PickedFolderAccessTest` cases in every run. They are environmental: the container runs as root (uid 0), which ignores `setReadable(false)`/`setWritable(false)`. Expect them to pass on CI and on a non-root machine.
 
 Test categories:
 - **Unit (JVM), run here**: everything above, including the new tests `ToolOutputDigestTest`, `PromptLayoutTest`, `ExecutionProfileTest`, `BatchedHygieneTest`, `SpendingControlsTest`, `RequestAuditTest`, `LoopGuardTest`, `StatsDataTest` (extended) and `RequestCostBenchmarkTest`.
-- **Script smoke test, run here (Linux, not Android)**: `diagnose.sh` storage/memory/network/logcat/all and the unknown-topic path; Android-only commands degrade to "unavailable" as designed.
+- **Script smoke test, run here (Linux, not Android)**: `diagnose.sh` storage/memory/network/logcat/all/app-version and the unknown-topic path; Android-only commands degrade to "unavailable" as designed, and the JSON summary parses. Part of this now runs as `TroubleshootingTemplatesTest`.
 - **Integration / emulator**: not run (no emulator in this container).
 - **Physical device**: **not run**. Everything below under "Needs device verification" is unverified.
 
@@ -110,7 +187,7 @@ Against the 70–90% target: billable (uncached) input fell 76–93% and estimat
 
 ## Build and install
 
-Local build used here: JDK 21, Android SDK at `/opt/android-sdk` (platforms;android-37.0, build-tools 37.0.0), Gradle 9.7.0, no NDK.
+Local build used here: JDK 21, Android SDK at `/opt/android-sdk` (platforms;android-37.0, build-tools 37.0.0), Gradle 9.7.0; NDK 27.2.12479018 and CMake 3.22.1 for the native build.
 
 ```
 export ANDROID_HOME=/path/to/sdk
@@ -119,16 +196,19 @@ export ANDROID_HOME=/path/to/sdk
 ```
 
 - Without NDK 27.2.12479018 the native local-model library (`libharness_local.so`) is skipped; the APK builds but on-device GGUF inference is missing. CI installs the NDK.
-- The debug APK built in this container (121.5 MB) is signed with a key generated by this container's toolchain, **not** your key. Do not install it over your existing copy: Android will refuse with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, and uninstalling first deletes the app's data.
+- With the NDK, where GitHub tarball downloads are blocked: `./gradlew :app:assembleDebug -Pharness.nativeSourcesDir=/path/to/native-src`, with `llama/` (llama.cpp at the commit pinned in `app/src/main/cpp/CMakeLists.txt`), `vulkan_headers/` and `spirv_headers/` checkouts in that folder. `glslc` must be on the PATH for the Vulkan shaders.
+- The debug APKs built in this container (121.5 MB without NDK, ~152 MB with it) are signed with a key generated by this container's toolchain, **not** your key. Do not install it over your existing copy: Android will refuse with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, and uninstalling first deletes the app's data.
 - **To get an APK that updates in place**: build where `signing-keys/debug.keystore` (the key that signed your installed copy) exists, or add it as the `DEBUG_KEYSTORE_BASE64` repository secret (`base64 -w0 signing-keys/debug.keystore`) and run the Debug build workflow manually on this branch. The keystore must be a standard debug keystore (alias `androiddebugkey`, passwords `android`); if yours differs, the `signingConfigs.debug` block in `app/build.gradle.kts` needs its alias and passwords.
 - Debug builds use `com.androidharness.app.debug`; release builds use `com.androidharness.app` and are signed with the same debug config (alpha distribution).
 
 ## Known issues and limits
 
-- New UI strings (`strings_cost_controls.xml`) are English only and marked `translatable="false"`; they need translation into the 21 supported locales before being made translatable.
+- Translations of the new strings have not been reviewed by native speakers. The backend dashboard's row texts are English (shared with `env_status`).
+- The automation planner's model request is not counted in usage or spending limits yet.
+- The summary model's price comparison uses catalog prices; a model missing from the catalog is treated as not cheaper, so the chat's own model summarizes.
 - Spending limits act between requests: one in-flight request can overshoot a limit by its own cost.
 - Cost figures are estimates from catalog prices, not provider invoices.
-- Lite Agent mode has no `task` (subagent) tool and no browser tools by design.
+- Lite Agent mode has no `task` (subagent) tool and no browser tools by design; tools with their own safeguards are kept.
 - `diagnose.sh` uses `dumpsys`; most system-wide sections need Shizuku/ADB shell or root.
 
 ## Needs device verification (Pixel 10 Pro Fold)
@@ -137,16 +217,19 @@ export ANDROID_HOME=/path/to/sdk
 2. Settings → Agent → Cost controls: switch profiles and budgets; set a daily limit of $0.01 and confirm a task pauses and resumes with permission.
 3. Run a multi-step task on DeepSeek or OpenCode Go and check the Usage screen: cache hit rate, provider-reported share, per-conversation rows.
 4. Request audit: header breaks should be near zero within a turn.
-5. `android-diagnostics` with and without Shizuku.
+5. `android-diagnostics` and `/troubleshoot` with and without Shizuku; open a `.json` summary.
+8. Settings → Environment: the backend card matches reality with Shizuku off/on, Wireless ADB paired/connected, root granted/denied, and with the Termux app installed.
+9. Usage screen → By task: a task, a `/btw` question and a goal check appear as separate rows with sensible labels.
+10. Summary model: pick a cheaper model, run a long chat to compaction, confirm the "Summarizing with …" notice; then pick a more expensive one and confirm the chat's own model is used with a notice.
+11. NDK build: load a small GGUF model offline and run a prompt (needs an APK signed with your key).
 6. Loop guard: a repeated failing command is blocked on the fourth identical run.
 7. TPU work is on its own branches and is unverified on hardware; do not claim Tensor TPU acceleration until it has run on the device.
 
 ## Exact continuation point
 
-All milestones above are committed and pushed. Next, in order (also tracked in `docs/DEV_CHECKLIST.md`):
-1. Device verification list above (needs the phone).
-2. Translate `strings_cost_controls.xml` and flip `translatable` back on.
-3. Per-task (not only per-conversation) usage rows: `usage_events.turnId` exists; group by it in a new query.
-4. Optional model routing for cheap sub-steps (compaction, titles) only when explicitly configured by the user.
-5. Backend capability health card (shell/root/Shizuku/wireless ADB/Termux) reusing `env_status` data.
-6. TPU: follow `docs/TENSOR_TPU_HANDOFF.md` on `feature/litert-tpu`; keep it isolated from this branch.
+All milestones above are committed and pushed to `claude/pensive-cray-vvbmlf`. Next, in order (also tracked in `docs/DEV_CHECKLIST.md`):
+1. Device verification list above (needs the phone and an APK signed with your key).
+2. Count the automation planner's request (`AutomationAiPlanner`) in usage and spending: pass a usage callback like `auxiliaryUsage`.
+3. When ready, one manual CI run of the Debug build workflow on this branch with `DEBUG_KEYSTORE_BASE64` set, to get an NDK APK signed with your key.
+4. Native-speaker review of the new translations.
+5. TPU: follow `docs/TENSOR_TPU_HANDOFF.md` on `feature/litert-tpu`; keep it isolated from this branch.
