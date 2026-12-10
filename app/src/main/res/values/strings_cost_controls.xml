@@ -8,11 +8,11 @@
     <string name="cost_controls_intro" translatable="false">Controls how much each task may send to the model. Costs shown here are estimates from token counts and catalog prices, not a provider invoice.</string>
     <string name="cost_profile_title" translatable="false">Execution profile</string>
     <string name="cost_profile_economy" translatable="false">Economy (Lite Agent)</string>
-    <string name="cost_profile_economy_desc" translatable="false">Short instructions, core tools only, 32K context, reasoning capped at Low, 60 requests per task unless the task sets its own limit.</string>
+    <string name="cost_profile_economy_desc" translatable="false">Short instructions, core tools only, 32K context, reasoning capped at Low. Pauses after 60 requests per run unless the task sets its own limit.</string>
     <string name="cost_profile_balanced" translatable="false">Balanced (recommended)</string>
-    <string name="cost_profile_balanced_desc" translatable="false">Full tools, 128K context with automatic compaction, long tool output digested with errors kept. Full output stays on the device.</string>
+    <string name="cost_profile_balanced_desc" translatable="false">Full tools, 128K context with automatic compaction, long tool output digested with errors kept. Full output stays on the device. Pauses after 120 requests per run unless the task sets its own limit.</string>
     <string name="cost_profile_performance" translatable="false">Performance</string>
-    <string name="cost_profile_performance_desc" translatable="false">The model\'s whole context window and larger tool output, for complex debugging. Costs the most.</string>
+    <string name="cost_profile_performance_desc" translatable="false">The model\'s whole context window and larger tool output, for complex debugging. Costs the most. Pauses after 250 requests per run unless the task sets its own limit.</string>
     <string name="cost_budget_title" translatable="false">Context budget</string>
     <string name="cost_budget_desc" translatable="false">Automatic uses the profile\'s budget. A budget never exceeds what the model or the Max context setting allows.</string>
     <string name="cost_budget_auto" translatable="false">Auto</string>

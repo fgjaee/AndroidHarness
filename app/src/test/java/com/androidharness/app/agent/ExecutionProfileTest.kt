@@ -4,6 +4,7 @@ import com.androidharness.app.core.ChatMessage
 import com.androidharness.app.core.Role
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ExecutionProfileTest {
@@ -41,7 +42,8 @@ class ExecutionProfileTest {
 
     @Test fun `task request limit prefers the task's own`() {
         assertEquals(60, ExecutionProfiles.taskRequests(0, ExecutionProfile.ECONOMY))
-        assertEquals(0, ExecutionProfiles.taskRequests(0, ExecutionProfile.BALANCED))
+        assertEquals(120, ExecutionProfiles.taskRequests(0, ExecutionProfile.BALANCED))
+        assertEquals(250, ExecutionProfiles.taskRequests(0, ExecutionProfile.PERFORMANCE))
         assertEquals(10, ExecutionProfiles.taskRequests(10, ExecutionProfile.BALANCED))
     }
 
@@ -63,5 +65,20 @@ class ExecutionProfileTest {
             val cap = ExecutionProfiles.policy(profile).hygiene.freshMaxChars
             if (cap > 0) assertTrue(profile.name, out[1].text.length < cap + 500) else assertEquals(big, out[1].text)
         }
+    }
+
+    @Test fun `every lite tool is a real registered tool`() {
+        val sources = java.io.File("src/main/java/com/androidharness/app/tools").walkTopDown()
+            .filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        val declared = Regex("""(?:override val name\s*=\s*|const val NAME\s*=\s*)"([a-z_]+)"""").findAll(sources).map { it.groupValues[1] }.toSet()
+        val missing = ExecutionProfiles.LITE_TOOLS.filterNot { it in declared || sources.contains("\"$it\"") }
+        assertTrue("Lite tools with no tool definition: $missing", missing.isEmpty())
+    }
+
+    @Test fun `lite mode keeps the tools that carry approval cards and undo`() {
+        listOf("request_storage_access", "pkg_install", "android_sdk_install", "delete_file", "move_file", "file_restore", "ask_user")
+            .forEach { assertTrue(it, it in ExecutionProfiles.LITE_TOOLS) }
+        // Subagents and the browser stay out of Lite mode by design.
+        listOf("task", "browser_navigate").forEach { assertFalse(it, it in ExecutionProfiles.LITE_TOOLS) }
     }
 }

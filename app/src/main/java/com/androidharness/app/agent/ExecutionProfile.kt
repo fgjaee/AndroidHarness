@@ -51,16 +51,30 @@ object ExecutionProfiles {
     /**
      * Core tools for the Lite Agent. Enough to investigate, run commands, edit,
      * verify and report; everything else is one profile switch away.
+     *
+     * Tools that carry their own approval card or undo record stay in, so Lite
+     * mode never pushes the model toward a raw shell equivalent with weaker
+     * safeguards: file moves and deletes keep file history, installs keep their
+     * install card, and storage access is still requested through Android's
+     * permission flow.
      */
     val LITE_TOOLS = setOf(
         "read_file", "list_dir", "search_files", "grep", "file_info",
         "edit_file", "multi_edit", "write_file", "apply_patch",
+        "create_dir", "move_file", "delete_file", "file_history", "file_restore",
         "shell", "shell_background", "bg_list", "bg_kill",
         "env_status", "doctor", "read_logcat",
+        "pkg_install", "pkg_search", "pkg_list", "android_sdk_install",
+        "request_storage_access",
         "git_status", "git_diff", "git_log", "git_commit",
         "todo_write", "ask_user", "read_tool_output",
-        "web_search", "web_fetch", "skill_view",
+        "web_search", "web_fetch", "skill_view", "skills_list",
     )
+
+    /** Request caps per run when a task sets none: a stop for runaway loops, not a work limit. Resume continues. */
+    const val ECONOMY_TASK_REQUESTS = 60
+    const val BALANCED_TASK_REQUESTS = 120
+    const val PERFORMANCE_TASK_REQUESTS = 250
 
     fun policy(profile: ExecutionProfile): ProfilePolicy = when (profile) {
         ExecutionProfile.ECONOMY -> ProfilePolicy(
@@ -69,7 +83,7 @@ object ExecutionProfiles {
             hygiene = HygienePolicy(recentFull = 3, freshMaxChars = 8_000, staleMaxChars = 1_500, staleBatch = 4, maxImages = 1),
             repoMapChars = 0,
             maxThinking = ThinkingLevel.LOW,
-            defaultTaskRequests = 60,
+            defaultTaskRequests = ECONOMY_TASK_REQUESTS,
             litePrompt = true,
             liteTools = true,
         )
@@ -80,7 +94,7 @@ object ExecutionProfiles {
                 staleMaxChars = ContextHygiene.STALE_TOOL_CHARS, staleBatch = 4, maxImages = ContextHygiene.MAX_CONTEXT_IMAGES),
             repoMapChars = 6_000,
             maxThinking = null,
-            defaultTaskRequests = 0,
+            defaultTaskRequests = BALANCED_TASK_REQUESTS,
             litePrompt = false,
             liteTools = false,
         )
@@ -91,7 +105,7 @@ object ExecutionProfiles {
                 maxImages = ContextHygiene.MAX_CONTEXT_IMAGES),
             repoMapChars = 10_000,
             maxThinking = null,
-            defaultTaskRequests = 0,
+            defaultTaskRequests = PERFORMANCE_TASK_REQUESTS,
             litePrompt = false,
             liteTools = false,
         )
