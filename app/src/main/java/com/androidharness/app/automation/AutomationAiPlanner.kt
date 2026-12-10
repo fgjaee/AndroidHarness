@@ -9,7 +9,9 @@ import com.androidharness.app.llm.ProviderFactory
 import com.androidharness.app.llm.effectiveApiKey
 import com.androidharness.app.llm.RequestOptions
 import com.androidharness.app.llm.StreamEvent
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -40,6 +42,7 @@ sealed interface AutomationAiReply {
 }
 
 class AutomationAiPlanner(private val c: AppContainer) {
+
     suspend fun reply(
         projectName: String,
         turns: List<AutomationAiTurn>,
@@ -76,26 +79,47 @@ class AutomationAiPlanner(private val c: AppContainer) {
         val zone = ZoneId.systemDefault()
         val now = ZonedDateTime.now(zone)
         val output = StringBuilder()
-        ProviderFactory.create(provider).streamChat(
-            provider.copy(model = model),
-            apiKey,
-            systemPrompt(projectName, now),
-            turns.map { ChatMessage(role = it.role, text = it.text) },
-            emptyList(),
-            RequestOptions(maxOutputTokens = 2_048, thinking = ThinkingLevel.OFF),
-        ).collect { event ->
-            when (event) {
-                is StreamEvent.TextDelta -> output.append(event.text)
-                is StreamEvent.Batch -> event.events.forEach { nested ->
-                    if (nested is StreamEvent.TextDelta) output.append(nested.text)
-                    if (nested is StreamEvent.Failure) error(nested.message)
+        val usage = mutableListOf<StreamEvent.Usage>()
+        try {
+            ProviderFactory.create(provider).streamChat(
+                provider.copy(model = model),
+                apiKey,
+                systemPrompt(projectName, now),
+                turns.map { ChatMessage(role = it.role, text = it.text) },
+                emptyList(),
+                RequestOptions(maxOutputTokens = 2_048, thinking = ThinkingLevel.OFF),
+            ).collect { event ->
+                when (event) {
+                    is StreamEvent.TextDelta -> output.append(event.text)
+                    is StreamEvent.Usage -> usage += event
+                    is StreamEvent.Batch -> event.events.forEach { nested ->
+                        if (nested is StreamEvent.TextDelta) output.append(nested.text)
+                        if (nested is StreamEvent.Usage) usage += nested
+                        if (nested is StreamEvent.Failure) error(nested.message)
+                    }
+                    is StreamEvent.Failure -> error(event.message)
+                    else -> Unit
                 }
-                is StreamEvent.Failure -> error(event.message)
-                else -> Unit
             }
+        } finally {
+            // Planning is a model request too: it shows in Usage and counts toward today's spending.
+            withContext(NonCancellable) { usage.forEach { record(provider.copy(model = model), it) } }
         }
         check(output.isNotBlank()) { "AI returned an empty response." }
         return parse(output.toString(), zone, now)
+    }
+
+    private suspend fun record(config: com.androidharness.app.llm.ProviderConfig, u: StreamEvent.Usage) {
+        runCatching {
+            c.sessions.recordUsage(USAGE_SESSION, config.name, config.model, u.inputTokens.toLong(), u.outputTokens.toLong(),
+                u.cachedInputTokens.toLong(), u.cacheWriteTokens.toLong(), cacheReported = u.cacheReported)
+            // ChatGPT account plans are a subscription, not per-token billing, as in RunManager.
+            val price = if (com.androidharness.app.chatgpt.ChatGptProtocol.isProvider(config.id)) null
+                else com.androidharness.app.llm.ModelPrices.estimateAt(config.model, u.inputTokens.toLong(), u.outputTokens.toLong(),
+                    u.cachedInputTokens.toLong(), u.cacheWriteTokens.toLong(),
+                    com.androidharness.app.llm.ModelsDev.providerKeyFor(config.baseUrl), System.currentTimeMillis())
+            c.spendLedger.add(price, u.inputTokens, u.outputTokens)
+        }
     }
 
     private fun systemPrompt(projectName: String, now: ZonedDateTime): String = """
@@ -142,6 +166,9 @@ class AutomationAiPlanner(private val c: AppContainer) {
     """.trimIndent()
 
     companion object {
+        /** usage_events session id for automation planning requests; the Usage screen labels it. */
+        const val USAGE_SESSION = "automation-planner"
+
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
         fun parse(

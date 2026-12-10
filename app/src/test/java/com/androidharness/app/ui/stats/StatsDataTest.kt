@@ -118,4 +118,11 @@ class StatsDataTest {
         assertEquals("Task t2", tasks.single { it.turnId == "t2" }.label)
         assertEquals(TaskKind.LIVE_MODE, taskKind("live:1"))
     }
+
+    @Test
+    fun automationPlanningRowsGetTheirOwnLabel() {
+        assertEquals("Automation planning", chatLabel(com.androidharness.app.automation.AutomationAiPlanner.USAGE_SESSION, emptyMap()))
+        assertEquals("Chat 12345678", chatLabel("123456789abc", emptyMap()))
+        assertEquals("Fix build", chatLabel("123456789abc", mapOf("123456789abc" to "Fix build")))
+    }
 }

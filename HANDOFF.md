@@ -32,7 +32,8 @@ Nothing was force-pushed, nothing was merged into `main`, upstream was not merge
 | `0a43c9c` | Environment: backend capability dashboard |
 | `f5dc4f3` | Diagnostics: JSON report summaries and troubleshooting playbooks (`/troubleshoot`) |
 | `ef2632e` | Localization of every new string into the 21 app languages |
-| (this commit) | HANDOFF.md and checklist update for the second round |
+| `6a423c7` | HANDOFF.md and checklist update for the second round |
+| (this commit) | Automation planner requests counted in usage and daily spend |
 
 ## Architecture notes (the parts this work touched)
 
@@ -123,7 +124,7 @@ On the long autonomous task, Balanced now needs no compaction request (10 before
 | Plugin prompt hooks | not recorded at all | recorded, counted against task budget and limits |
 | Compaction with the summary model | — | counted like main compaction |
 | Retries | counted when the provider reports usage for the failed attempt (that is when it is billed); bounded by the retry policy | unchanged |
-| Automation planner (`AutomationAiPlanner`, user-initiated "plan this automation") | not recorded | **still not recorded** (open item) |
+| Automation planner (`AutomationAiPlanner`, user-initiated "plan this automation") | not recorded | recorded in Usage (labeled "Automation planning") and charged to the daily ledger; it is not blocked by limits because the user starts it by hand |
 | ChatGPT account probe (`ChatGptAccounts`) | not recorded | not recorded (a tiny connectivity check, open item) |
 
 ### 6. Profile request caps (`4e15f9e`)
@@ -142,16 +143,16 @@ Approvals, permission modes and hooks are enforced when a tool executes, not by 
 All 41 strings added on this branch are translatable and translated into the 21 app languages (formal/informal register matched to each locale's existing strings). Format arguments, `%%` and product names are preserved; resources compile for every locale and `LocalizationResourcesTest` passes (45 tests). Translations were written for this work and have not been reviewed by native speakers.
 
 ### 11. NDK-enabled APK (`c2d6bc8`)
-- Built here with NDK 27.2.12479018, CMake 3.22.1 and `glslc`: `./gradlew :app:assembleDebug -Pharness.nativeSourcesDir=<dir>` → **BUILD SUCCESSFUL**. The APK (~152 MB) contains `libharness_local.so`, `libllama.so`, `libggml*.so` and `libmtmd.so` for arm64-v8a and x86_64; armeabi-v7a and x86 get the small "unavailable" stub, as upstream designs it. GPU runtime packages are produced under `app/build/outputs/gpuRuntime/debug/`.
+- Built here with NDK 27.2.12479018, CMake 3.22.1 and `glslc`: `./gradlew :app:assembleDebug -Pharness.nativeSourcesDir=<dir>` → **BUILD SUCCESSFUL**, last at `6a423c7`. The APK (164 MB) contains `libharness_local.so`, `libllama.so`, `libggml*.so` and `libmtmd.so` for arm64-v8a and x86_64; armeabi-v7a and x86 get the small "unavailable" stub, as upstream designs it. GPU runtime packages are produced under `app/build/outputs/gpuRuntime/debug/`.
 - This container could not download GitHub source tarballs (`codeload.github.com` refused for repositories outside this session), so `harness.nativeSourcesDir` was added: an optional Gradle property pointing at local checkouts in `llama/`, `vulkan_headers/`, `spirv_headers/` (pinned revisions from `app/src/main/cpp/CMakeLists.txt`). Without the property the build is unchanged and fetches as before (CI is unaffected).
 - **Signing**: the APK built here is signed with this container's auto-generated debug key (SHA-256 `ed510100…13cedb`), not yours. It will not update your installed copy. Your `signing-keys/debug.keystore` is not in the repository or this container; no key was generated or replaced. To produce an updatable APK, build on a machine that has the keystore, or add it as the `DEBUG_KEYSTORE_BASE64` secret and run the Debug build workflow manually (it installs the NDK itself).
 - Offline model support: the native library is what lets the app run GGUF models on the device; downloading and running a model still needs the phone.
 
 ### 12. Tests and benchmarks added this round
-`ExecutionProfileTest` (+2), `SubstepRoutingTest` (6), `ContextPressureTest` (4), `StatsDataTest` (+1), `BackendCapabilitiesTest` (7), `TroubleshootingTemplatesTest` (4), `RequestCostBenchmarkTest` (new workload, adaptive strategy, guard rail).
+`ExecutionProfileTest` (+2), `SubstepRoutingTest` (6), `ContextPressureTest` (4), `StatsDataTest` (+2), `BackendCapabilitiesTest` (7), `TroubleshootingTemplatesTest` (4), `RequestCostBenchmarkTest` (new workload, adaptive strategy, guard rail).
 
 ### 13. Remaining checklist items that need no hardware
-Done this round: per-task usage, backend card, substep routing, localization, NDK build. Still open without hardware: automation planner usage accounting; a CI run on this branch (deferred to save Actions minutes). Everything else open needs the phone.
+Done this round: per-task usage, backend card, substep routing, localization, NDK build. Also done: automation planner usage accounting. Still open without hardware: a CI run on this branch (deferred to save Actions minutes). Everything else open needs the phone.
 
 ## Test results (this container, JVM unit tests only)
 
@@ -197,14 +198,13 @@ export ANDROID_HOME=/path/to/sdk
 
 - Without NDK 27.2.12479018 the native local-model library (`libharness_local.so`) is skipped; the APK builds but on-device GGUF inference is missing. CI installs the NDK.
 - With the NDK, where GitHub tarball downloads are blocked: `./gradlew :app:assembleDebug -Pharness.nativeSourcesDir=/path/to/native-src`, with `llama/` (llama.cpp at the commit pinned in `app/src/main/cpp/CMakeLists.txt`), `vulkan_headers/` and `spirv_headers/` checkouts in that folder. `glslc` must be on the PATH for the Vulkan shaders.
-- The debug APKs built in this container (121.5 MB without NDK, ~152 MB with it) are signed with a key generated by this container's toolchain, **not** your key. Do not install it over your existing copy: Android will refuse with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, and uninstalling first deletes the app's data.
+- The debug APKs built in this container (121.5 MB without NDK, 164 MB with it) are signed with a key generated by this container's toolchain, **not** your key. Do not install it over your existing copy: Android will refuse with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, and uninstalling first deletes the app's data.
 - **To get an APK that updates in place**: build where `signing-keys/debug.keystore` (the key that signed your installed copy) exists, or add it as the `DEBUG_KEYSTORE_BASE64` repository secret (`base64 -w0 signing-keys/debug.keystore`) and run the Debug build workflow manually on this branch. The keystore must be a standard debug keystore (alias `androiddebugkey`, passwords `android`); if yours differs, the `signingConfigs.debug` block in `app/build.gradle.kts` needs its alias and passwords.
 - Debug builds use `com.androidharness.app.debug`; release builds use `com.androidharness.app` and are signed with the same debug config (alpha distribution).
 
 ## Known issues and limits
 
 - Translations of the new strings have not been reviewed by native speakers. The backend dashboard's row texts are English (shared with `env_status`).
-- The automation planner's model request is not counted in usage or spending limits yet.
 - The summary model's price comparison uses catalog prices; a model missing from the catalog is treated as not cheaper, so the chat's own model summarizes.
 - Spending limits act between requests: one in-flight request can overshoot a limit by its own cost.
 - Cost figures are estimates from catalog prices, not provider invoices.
@@ -229,7 +229,6 @@ export ANDROID_HOME=/path/to/sdk
 
 All milestones above are committed and pushed to `claude/pensive-cray-vvbmlf`. Next, in order (also tracked in `docs/DEV_CHECKLIST.md`):
 1. Device verification list above (needs the phone and an APK signed with your key).
-2. Count the automation planner's request (`AutomationAiPlanner`) in usage and spending: pass a usage callback like `auxiliaryUsage`.
-3. When ready, one manual CI run of the Debug build workflow on this branch with `DEBUG_KEYSTORE_BASE64` set, to get an NDK APK signed with your key.
-4. Native-speaker review of the new translations.
-5. TPU: follow `docs/TENSOR_TPU_HANDOFF.md` on `feature/litert-tpu`; keep it isolated from this branch.
+2. When ready, one manual CI run of the Debug build workflow on this branch with `DEBUG_KEYSTORE_BASE64` set, to get an NDK APK signed with your key.
+3. Native-speaker review of the new translations.
+4. TPU: follow `docs/TENSOR_TPU_HANDOFF.md` on `feature/litert-tpu`; keep it isolated from this branch.

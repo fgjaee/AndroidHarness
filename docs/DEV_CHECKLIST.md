@@ -29,7 +29,7 @@ Persistent status for the fork's development work. `[x]` done and verified as st
 - [x] Limits not adjustable by the agent
 - [x] Profile request caps 60/120/250 implemented and documented consistently
 - [x] Coverage audit: background subagents, side questions, Live Mode, goal checks, hook prompts now counted
-- [ ] Automation planner request counted toward usage and limits
+- [x] Automation planner request counted in usage and the daily ledger
 - [~] Settings UI (compiles, unit-tested logic; not seen on device)
 
 ## Usage dashboard

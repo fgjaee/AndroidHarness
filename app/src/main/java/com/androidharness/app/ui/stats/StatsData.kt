@@ -62,7 +62,7 @@ internal data class StatsSnapshot(
 /** Conversations with dated usage in the window, largest first. Deleted chats keep their usage under a short id. */
 internal fun sessionBreakdown(rows: List<StatsUsagePojo>, titles: Map<String, String>, limit: Int = 10): List<SessionUsage> =
     rows.groupBy { it.sessionId }
-        .map { (id, sessionRows) -> SessionUsage(id, titles[id]?.takeIf { it.isNotBlank() } ?: "Chat ${id.take(8)}", sessionRows) }
+        .map { (id, sessionRows) -> SessionUsage(id, chatLabel(id, titles), sessionRows) }
         .sortedByDescending { it.input + it.output }
         .take(limit)
 
@@ -137,7 +137,7 @@ internal fun taskBreakdown(rows: List<TaskUsagePojo>, titles: Map<String, String
     }
     return grouped.map { (key, taskRows) ->
         val kind = taskKind(taskRows.first().turnId)
-        val chat = titles[key.first]?.takeIf { it.isNotBlank() } ?: "Chat ${key.first.take(8)}"
+        val chat = chatLabel(key.first, titles)
         val label = when (kind) {
             TaskKind.TASK -> taskRows.firstNotNullOfOrNull { it.prompt?.lineSequence()?.firstOrNull { line -> line.isNotBlank() }?.trim() }
                 ?.take(80) ?: "Task ${key.second.take(8)}"
@@ -148,3 +148,8 @@ internal fun taskBreakdown(rows: List<TaskUsagePojo>, titles: Map<String, String
         TaskUsage(key.first, key.second, kind, label, chat, taskRows)
     }.sortedByDescending { it.input + it.output }.take(limit)
 }
+
+/** A chat's title, "Automation planning" for the automation planner's requests, else a short id. */
+internal fun chatLabel(sessionId: String, titles: Map<String, String>): String =
+    titles[sessionId]?.takeIf { it.isNotBlank() }
+        ?: if (sessionId == com.androidharness.app.automation.AutomationAiPlanner.USAGE_SESSION) "Automation planning" else "Chat ${sessionId.take(8)}"
