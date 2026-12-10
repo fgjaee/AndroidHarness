@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">هزینه و زمینه</string>
+    <string name="cost_controls_intro">تعیین می‌کند هر کار چه مقدار می‌تواند به مدل بفرستد. هزینه‌های اینجا برآوردی از تعداد توکن‌ها و قیمت‌های کاتالوگ است، نه صورت‌حساب ارائه‌دهنده.</string>
+    <string name="cost_profile_title">نمایه اجرا</string>
+    <string name="cost_profile_economy">اقتصادی (عامل سبک)</string>
+    <string name="cost_profile_economy_desc">دستورهای کوتاه، فقط ابزارهای اصلی، زمینه 32K، استدلال حداکثر کم. پس از 60 درخواست در هر اجرا متوقف می‌شود، مگر اینکه کار سقف خودش را تعیین کند.</string>
+    <string name="cost_profile_balanced">متعادل (پیشنهادی)</string>
+    <string name="cost_profile_balanced_desc">همه ابزارها، زمینه 128K با فشرده‌سازی خودکار، خروجی‌های طولانی ابزار با حفظ خطاها خلاصه می‌شوند. خروجی کامل روی دستگاه می‌ماند. پس از 120 درخواست در هر اجرا متوقف می‌شود، مگر اینکه کار سقف خودش را تعیین کند.</string>
+    <string name="cost_profile_performance">عملکرد</string>
+    <string name="cost_profile_performance_desc">کل پنجره زمینه مدل و خروجی بزرگ‌تر ابزار، برای اشکال‌زدایی پیچیده. پرهزینه‌ترین. پس از 250 درخواست در هر اجرا متوقف می‌شود، مگر اینکه کار سقف خودش را تعیین کند.</string>
+    <string name="cost_budget_title">بودجه زمینه</string>
+    <string name="cost_budget_desc">خودکار از بودجه نمایه استفاده می‌کند. بودجه هرگز از آنچه مدل یا تنظیم حداکثر پنجره زمینه اجازه می‌دهد بیشتر نمی‌شود.</string>
+    <string name="cost_budget_auto">خودکار</string>
+    <string name="cost_daily_limit">سقف هزینه روزانه (USD)</string>
+    <string name="cost_chat_limit">سقف هزینه هر گفتگو (USD)</string>
+    <string name="cost_limit_hint">0 = بدون سقف. کاری که به سقف برسد متوقف می‌شود؛ زدن ادامه فقط به همان کار اجازه ادامه می‌دهد.</string>
+    <string name="cost_limit_save">ذخیره سقف‌ها</string>
+    <string name="cost_limit_invalid">مبلغی به دلار وارد کنید، 0 یا بیشتر.</string>
+    <string name="cost_today">امروز (برآورد): %1$s در %2$d درخواست، %3$s توکن ورودی و %4$s توکن خروجی</string>
+    <string name="cost_audit_title">ممیزی درخواست‌ها (این دستگاه)</string>
+    <string name="cost_audit_empty">هنوز درخواستی به مدل ثبت نشده است.</string>
+    <string name="cost_audit_summary">%1$d درخواست، هرکدام حدود %2$s توکن ورودی. %3$s از ورودی، آغاز درخواست قبلی را تکرار کرد (قابل ذخیره در حافظه نهان). %4$d درخواست، پرامپت سیستم یا ابزارها را تغییر داد.</string>
+    <string name="cost_audit_note">فقط اندازه‌ها؛ متن پیام‌ها ثبت نمی‌شود. برخوردهای حافظه نهان گزارش‌شده توسط ارائه‌دهنده در پنل زمینه و آمار است.</string>
+    <string name="cost_audit_clear">پاک کردن ممیزی</string>
+    <string name="stats_efficiency_title">کارایی</string>
+    <string name="stats_input_per_request">ورودی هر درخواست</string>
+    <string name="stats_output_per_request">خروجی هر درخواست</string>
+    <string name="stats_cost_per_request">هزینه هر درخواست</string>
+    <string name="stats_cache_reported">حافظه نهان گزارش‌شده توسط ارائه‌دهنده</string>
+    <string name="stats_efficiency_note">هزینه‌ها برآوردی از قیمت‌های فهرست است. حافظه نهان گزارش‌شده توسط ارائه‌دهنده سهم درخواست‌هایی است که تعداد توکن‌های نهان‌شده آن‌ها از گزارش مصرف ارائه‌دهنده آمده است؛ بقیه را برنامه برآورد می‌کند.</string>
+    <string name="stats_by_conversation">بر اساس گفتگو</string>
+    <string name="stats_conversation_line">%1$s توکن · %2$s درخواست · %3$s%% از حافظه نهان</string>
+    <string name="stats_by_task">بر اساس کار</string>
+    <string name="stats_task_line">%1$s توکن · %2$s درخواست · %3$s/درخواست · %4$s%% از حافظه نهان</string>
+    <string name="cost_substep_title">مدل خلاصه‌سازی (اختیاری)</string>
+    <string name="cost_substep_desc">گفتگوهای طولانی را هنگام فشرده‌سازی با مدل ارزان‌تری که انتخاب می‌کنید خلاصه کنید. به‌طور پیش‌فرض خاموش است.</string>
+    <string name="cost_substep_model">شناسه مدل</string>
+    <string name="cost_substep_save">استفاده از این مدل برای خلاصه‌ها</string>
+    <string name="cost_substep_note">فقط برای خلاصه‌های فشرده‌سازی استفاده می‌شود. اگر مدل در دسترس نباشد، کلید نداشته باشد، خطا دهد یا گران‌تر از مدل گفتگو باشد، خود مدل گفتگو خلاصه می‌کند و گفتگو این را اعلام می‌کند.</string>
+</resources>

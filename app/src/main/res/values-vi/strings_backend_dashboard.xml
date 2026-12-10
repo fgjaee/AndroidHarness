@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">Những gì agent có thể chạy</string>
+    <string name="backend_dashboard_intro">Mọi cách AndroidHarness có thể chạy lệnh trên điện thoại này, trạng thái hiện tại và những gì nó cho phép. Ở đây không yêu cầu quyền truy cập mới nào.</string>
+    <string name="backend_dashboard_check">Kiểm tra lại</string>
+</resources>

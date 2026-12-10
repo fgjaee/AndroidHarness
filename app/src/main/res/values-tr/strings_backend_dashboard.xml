@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">Ajanın neler çalıştırabileceği</string>
+    <string name="backend_dashboard_intro">AndroidHarness\'ın bu telefonda komut çalıştırabildiği her yol, şu anki durumu ve sağladıkları. Burada yeni erişim istenmez.</string>
+    <string name="backend_dashboard_check">Yeniden kontrol et</string>
+</resources>

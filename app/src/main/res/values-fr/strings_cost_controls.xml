@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">Coût et contexte</string>
+    <string name="cost_controls_intro">Définit ce que chaque tâche peut envoyer au modèle. Les coûts affichés sont des estimations tirées du nombre de jetons et des prix du catalogue, pas une facture du fournisseur.</string>
+    <string name="cost_profile_title">Profil d’exécution</string>
+    <string name="cost_profile_economy">Économie (Agent Lite)</string>
+    <string name="cost_profile_economy_desc">Instructions courtes, outils essentiels seulement, contexte de 32K, raisonnement limité à Faible. Se met en pause après 60 requêtes par exécution, sauf si la tâche fixe sa propre limite.</string>
+    <string name="cost_profile_balanced">Équilibré (recommandé)</string>
+    <string name="cost_profile_balanced_desc">Tous les outils, contexte de 128K avec compactage automatique, longues sorties d’outils résumées en gardant les erreurs. La sortie complète reste sur l’appareil. Se met en pause après 120 requêtes par exécution, sauf si la tâche fixe sa propre limite.</string>
+    <string name="cost_profile_performance">Performance</string>
+    <string name="cost_profile_performance_desc">Toute la fenêtre de contexte du modèle et des sorties d’outils plus longues, pour le débogage complexe. Le plus coûteux. Se met en pause après 250 requêtes par exécution, sauf si la tâche fixe sa propre limite.</string>
+    <string name="cost_budget_title">Budget de contexte</string>
+    <string name="cost_budget_desc">Automatique utilise le budget du profil. Un budget ne dépasse jamais ce que permettent le modèle ou le réglage Fenêtre de contexte maximale.</string>
+    <string name="cost_budget_auto">Auto</string>
+    <string name="cost_daily_limit">Limite de dépense quotidienne (USD)</string>
+    <string name="cost_chat_limit">Limite de dépense par chat (USD)</string>
+    <string name="cost_limit_hint">0 = aucune limite. Une tâche qui atteint une limite se met en pause ; Reprendre ne relance que cette tâche.</string>
+    <string name="cost_limit_save">Enregistrer les limites</string>
+    <string name="cost_limit_invalid">Saisissez un montant en dollars, 0 ou plus.</string>
+    <string name="cost_today">Aujourd’hui (estimé) : %1$s pour %2$d requêtes, %3$s jetons en entrée et %4$s en sortie</string>
+    <string name="cost_audit_title">Audit des requêtes (cet appareil)</string>
+    <string name="cost_audit_empty">Aucune requête au modèle enregistrée pour l’instant.</string>
+    <string name="cost_audit_summary">%1$d requêtes, environ %2$s jetons d’entrée chacune. %3$s de l’entrée reprenait le début de la requête précédente (mis en cache possible). %4$d requêtes ont modifié le prompt système ou les outils.</string>
+    <string name="cost_audit_note">Tailles uniquement ; aucun texte de message n’est enregistré. Les succès de cache signalés par le fournisseur figurent dans le panneau de contexte et dans Statistiques.</string>
+    <string name="cost_audit_clear">Effacer l’audit</string>
+    <string name="stats_efficiency_title">Efficacité</string>
+    <string name="stats_input_per_request">Entrée par requête</string>
+    <string name="stats_output_per_request">Sortie par requête</string>
+    <string name="stats_cost_per_request">Coût par requête</string>
+    <string name="stats_cache_reported">Cache signalé par le fournisseur</string>
+    <string name="stats_efficiency_note">Les coûts sont estimés à partir des prix publics. Le cache signalé par le fournisseur est la part des requêtes dont le nombre de jetons en cache provient du rapport d’utilisation du fournisseur ; le reste est estimé par l’app.</string>
+    <string name="stats_by_conversation">Par conversation</string>
+    <string name="stats_conversation_line">%1$s jetons · %2$s req. · %3$s %% en cache</string>
+    <string name="stats_by_task">Par tâche</string>
+    <string name="stats_task_line">%1$s jetons · %2$s req. · %3$s/req. · %4$s %% en cache</string>
+    <string name="cost_substep_title">Modèle de résumé (facultatif)</string>
+    <string name="cost_substep_desc">Résume les longs chats lors du compactage avec un modèle moins cher de votre choix. Désactivé par défaut.</string>
+    <string name="cost_substep_model">ID du modèle</string>
+    <string name="cost_substep_save">Utiliser ce modèle pour les résumés</string>
+    <string name="cost_substep_note">Utilisé uniquement pour les résumés de compactage. Si le modèle est indisponible, sans clé, échoue ou coûte plus cher que le modèle du chat, c’est le modèle du chat qui résume, et le chat l’indique.</string>
+</resources>

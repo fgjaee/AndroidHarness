@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">สิ่งที่เอเจนต์เรียกใช้ได้</string>
+    <string name="backend_dashboard_intro">ทุกวิธีที่ AndroidHarness ใช้รันคำสั่งบนโทรศัพท์เครื่องนี้ สถานะปัจจุบัน และสิ่งที่ทำได้ ที่นี่จะไม่ขอสิทธิ์เข้าถึงใหม่</string>
+    <string name="backend_dashboard_check">ตรวจสอบอีกครั้ง</string>
+</resources>

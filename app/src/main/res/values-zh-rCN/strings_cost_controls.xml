@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">成本与上下文</string>
+    <string name="cost_controls_intro">控制每个任务可以向模型发送多少内容。此处显示的费用是根据 token 数和目录价格估算的，并非服务商账单。</string>
+    <string name="cost_profile_title">执行配置</string>
+    <string name="cost_profile_economy">经济（轻量智能体）</string>
+    <string name="cost_profile_economy_desc">简短指令，仅核心工具，32K 上下文，推理上限为“低”。除非任务自行设置上限，每次运行 60 次请求后暂停。</string>
+    <string name="cost_profile_balanced">均衡（推荐）</string>
+    <string name="cost_profile_balanced_desc">全部工具，128K 上下文并自动压缩，长工具输出会被摘要但保留错误。完整输出保存在设备上。除非任务自行设置上限，每次运行 120 次请求后暂停。</string>
+    <string name="cost_profile_performance">性能</string>
+    <string name="cost_profile_performance_desc">使用模型的完整上下文窗口和更长的工具输出，适合复杂调试。费用最高。除非任务自行设置上限，每次运行 250 次请求后暂停。</string>
+    <string name="cost_budget_title">上下文预算</string>
+    <string name="cost_budget_desc">自动使用配置的预算。预算绝不会超过模型或“最大上下文窗口”设置允许的范围。</string>
+    <string name="cost_budget_auto">自动</string>
+    <string name="cost_daily_limit">每日支出上限（美元）</string>
+    <string name="cost_chat_limit">每个聊天的支出上限（美元）</string>
+    <string name="cost_limit_hint">0 = 不限。达到上限的任务会暂停；点按“继续”只让该任务继续运行。</string>
+    <string name="cost_limit_save">保存上限</string>
+    <string name="cost_limit_invalid">请输入 0 或以上的美元金额。</string>
+    <string name="cost_today">今天（估算）：%2$d 次请求共 %1$s，输入 %3$s token，输出 %4$s token</string>
+    <string name="cost_audit_title">请求审计（本设备）</string>
+    <string name="cost_audit_empty">尚未记录任何模型请求。</string>
+    <string name="cost_audit_summary">%1$d 次请求，每次约 %2$s 个输入 token。%3$s 的输入与上一次请求的开头相同（可缓存）。%4$d 次请求更改了系统提示或工具。</string>
+    <string name="cost_audit_note">仅记录大小，不记录消息内容。服务商报告的缓存命中可在上下文面板和统计中查看。</string>
+    <string name="cost_audit_clear">清除审计</string>
+    <string name="stats_efficiency_title">效率</string>
+    <string name="stats_input_per_request">每次请求输入</string>
+    <string name="stats_output_per_request">每次请求输出</string>
+    <string name="stats_cost_per_request">每次请求费用</string>
+    <string name="stats_cache_reported">服务商报告的缓存</string>
+    <string name="stats_efficiency_note">费用按标价估算。服务商报告的缓存是指缓存 token 数来自服务商用量报告的请求所占比例；其余由应用估算。</string>
+    <string name="stats_by_conversation">按对话</string>
+    <string name="stats_conversation_line">%1$s token · %2$s 次 · 缓存 %3$s%%</string>
+    <string name="stats_by_task">按任务</string>
+    <string name="stats_task_line">%1$s token · %2$s 次 · %3$s/次 · 缓存 %4$s%%</string>
+    <string name="cost_substep_title">摘要模型（可选）</string>
+    <string name="cost_substep_desc">压缩时使用你选择的更便宜模型来摘要长聊天。默认关闭。</string>
+    <string name="cost_substep_model">模型 ID</string>
+    <string name="cost_substep_save">使用此模型生成摘要</string>
+    <string name="cost_substep_note">仅用于压缩摘要。如果该模型不可用、没有密钥、失败或比聊天模型更贵，则由聊天自己的模型进行摘要，并在聊天中说明。</string>
+</resources>

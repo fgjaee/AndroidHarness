@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">ما يمكن للوكيل تشغيله</string>
+    <string name="backend_dashboard_intro">كل طريقة يمكن بها لـ AndroidHarness تشغيل الأوامر على هذا الهاتف، وحالتها الحالية وما تتيحه. لا يُطلب هنا أي وصول جديد.</string>
+    <string name="backend_dashboard_check">تحقق مرة أخرى</string>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">Maliyet ve bağlam</string>
+    <string name="cost_controls_intro">Her görevin modele ne kadar gönderebileceğini belirler. Burada gösterilen maliyetler token sayıları ve katalog fiyatlarından yapılan tahminlerdir, sağlayıcı faturası değildir.</string>
+    <string name="cost_profile_title">Yürütme profili</string>
+    <string name="cost_profile_economy">Ekonomi (Lite Ajan)</string>
+    <string name="cost_profile_economy_desc">Kısa talimatlar, yalnızca temel araçlar, 32K bağlam, akıl yürütme en fazla Düşük. Görev kendi sınırını belirlemedikçe her çalıştırmada 60 istekten sonra duraklar.</string>
+    <string name="cost_profile_balanced">Dengeli (önerilen)</string>
+    <string name="cost_profile_balanced_desc">Tüm araçlar, otomatik sıkıştırmalı 128K bağlam, uzun araç çıktıları hatalar korunarak özetlenir. Tam çıktı cihazda kalır. Görev kendi sınırını belirlemedikçe her çalıştırmada 120 istekten sonra duraklar.</string>
+    <string name="cost_profile_performance">Performans</string>
+    <string name="cost_profile_performance_desc">Modelin tüm bağlam penceresi ve daha büyük araç çıktıları, karmaşık hata ayıklama için. En pahalısı. Görev kendi sınırını belirlemedikçe her çalıştırmada 250 istekten sonra duraklar.</string>
+    <string name="cost_budget_title">Bağlam bütçesi</string>
+    <string name="cost_budget_desc">Otomatik, profilin bütçesini kullanır. Bütçe hiçbir zaman modelin veya Maksimum bağlam penceresi ayarının izin verdiğini aşmaz.</string>
+    <string name="cost_budget_auto">Otomatik</string>
+    <string name="cost_daily_limit">Günlük harcama sınırı (USD)</string>
+    <string name="cost_chat_limit">Sohbet başına harcama sınırı (USD)</string>
+    <string name="cost_limit_hint">0 = sınır yok. Sınıra ulaşan görev duraklar; Devam et\'e dokunmak yalnızca o görevin sürmesini sağlar.</string>
+    <string name="cost_limit_save">Sınırları kaydet</string>
+    <string name="cost_limit_invalid">Dolar cinsinden 0 veya daha büyük bir tutar girin.</string>
+    <string name="cost_today">Bugün (tahmini): %2$d istekte %1$s, %3$s giriş ve %4$s çıkış tokenı</string>
+    <string name="cost_audit_title">İstek denetimi (bu cihaz)</string>
+    <string name="cost_audit_empty">Henüz model isteği kaydedilmedi.</string>
+    <string name="cost_audit_summary">%1$d istek, her biri yaklaşık %2$s giriş tokenı. Girişin %3$s kadarı önceki isteğin başlangıcını tekrarladı (önbelleğe alınabilir). %4$d istek sistem istemini veya araçları değiştirdi.</string>
+    <string name="cost_audit_note">Yalnızca boyutlar; mesaj metni kaydedilmez. Sağlayıcının bildirdiği önbellek isabetleri bağlam panelinde ve İstatistikler\'de.</string>
+    <string name="cost_audit_clear">Denetimi temizle</string>
+    <string name="stats_efficiency_title">Verimlilik</string>
+    <string name="stats_input_per_request">İstek başına giriş</string>
+    <string name="stats_output_per_request">İstek başına çıkış</string>
+    <string name="stats_cost_per_request">İstek başına maliyet</string>
+    <string name="stats_cache_reported">Sağlayıcının bildirdiği önbellek</string>
+    <string name="stats_efficiency_note">Maliyetler liste fiyatlarından tahmindir. Sağlayıcının bildirdiği önbellek, önbelleğe alınmış token sayısı sağlayıcının kullanım raporundan gelen isteklerin payıdır; geri kalanını uygulama tahmin eder.</string>
+    <string name="stats_by_conversation">Sohbete göre</string>
+    <string name="stats_conversation_line">%1$s token · %2$s istek · %%%3$s önbellekten</string>
+    <string name="stats_by_task">Göreve göre</string>
+    <string name="stats_task_line">%1$s token · %2$s istek · %3$s/istek · %%%4$s önbellekten</string>
+    <string name="cost_substep_title">Özet modeli (isteğe bağlı)</string>
+    <string name="cost_substep_desc">Uzun sohbetleri sıkıştırma sırasında seçtiğiniz daha ucuz bir modelle özetleyin. Varsayılan olarak kapalı.</string>
+    <string name="cost_substep_model">Model kimliği</string>
+    <string name="cost_substep_save">Özetler için bu modeli kullan</string>
+    <string name="cost_substep_note">Yalnızca sıkıştırma özetleri için kullanılır. Model kullanılamıyorsa, anahtarı yoksa, başarısız olursa veya sohbetin modelinden pahalıysa, özeti sohbetin kendi modeli yapar ve sohbet bunu belirtir.</string>
+</resources>

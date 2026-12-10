@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">智能体可以运行什么</string>
+    <string name="backend_dashboard_intro">AndroidHarness 在这台手机上运行命令的每种方式、其当前状态以及它能做什么。这里不会请求任何新的访问权限。</string>
+    <string name="backend_dashboard_check">重新检查</string>
+</resources>

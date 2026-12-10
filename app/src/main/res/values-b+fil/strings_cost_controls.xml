@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">Gastos at konteksto</string>
+    <string name="cost_controls_intro">Kinokontrol kung gaano karami ang maipapadala ng bawat gawain sa model. Ang mga gastos dito ay tantya mula sa bilang ng token at presyo sa katalogo, hindi invoice ng provider.</string>
+    <string name="cost_profile_title">Profile ng pagpapatakbo</string>
+    <string name="cost_profile_economy">Tipid (Lite Agent)</string>
+    <string name="cost_profile_economy_desc">Maiikling tagubilin, mga pangunahing tool lang, 32K na konteksto, reasoning hanggang Mababa. Humihinto pagkatapos ng 60 request bawat run maliban kung may sariling limit ang gawain.</string>
+    <string name="cost_profile_balanced">Balanse (inirerekomenda)</string>
+    <string name="cost_profile_balanced_desc">Lahat ng tool, 128K na konteksto na may awtomatikong compaction, binubuod ang mahahabang output ng tool nang hindi inaalis ang mga error. Nananatili sa device ang buong output. Humihinto pagkatapos ng 120 request bawat run maliban kung may sariling limit ang gawain.</string>
+    <string name="cost_profile_performance">Performance</string>
+    <string name="cost_profile_performance_desc">Buong context window ng model at mas malaking output ng tool, para sa masalimuot na debugging. Pinakamahal. Humihinto pagkatapos ng 250 request bawat run maliban kung may sariling limit ang gawain.</string>
+    <string name="cost_budget_title">Badyet ng konteksto</string>
+    <string name="cost_budget_desc">Ginagamit ng Auto ang badyet ng profile. Hindi kailanman lalampas ang badyet sa pinapayagan ng model o ng setting na Max context window.</string>
+    <string name="cost_budget_auto">Auto</string>
+    <string name="cost_daily_limit">Pang-araw-araw na limit sa gastos (USD)</string>
+    <string name="cost_chat_limit">Limit sa gastos bawat chat (USD)</string>
+    <string name="cost_limit_hint">0 = walang limit. Humihinto ang gawaing umabot sa limit; ang pag-tap sa Ituloy ay nagpapatuloy lang sa gawaing iyon.</string>
+    <string name="cost_limit_save">I-save ang mga limit</string>
+    <string name="cost_limit_invalid">Maglagay ng halaga sa dolyar, 0 o higit pa.</string>
+    <string name="cost_today">Ngayong araw (tantya): %1$s sa %2$d request, %3$s input at %4$s output token</string>
+    <string name="cost_audit_title">Audit ng request (device na ito)</string>
+    <string name="cost_audit_empty">Wala pang naitatalang request sa model.</string>
+    <string name="cost_audit_summary">%1$d request, mga %2$s input token bawat isa. %3$s ng input ang umulit sa simula ng nakaraang request (puwedeng i-cache). %4$d request ang nagbago sa system prompt o mga tool.</string>
+    <string name="cost_audit_note">Laki lang; walang naitatalang teksto ng mensahe. Nasa context panel at Stats ang mga cache hit na iniulat ng provider.</string>
+    <string name="cost_audit_clear">I-clear ang audit</string>
+    <string name="stats_efficiency_title">Kahusayan</string>
+    <string name="stats_input_per_request">Input bawat request</string>
+    <string name="stats_output_per_request">Output bawat request</string>
+    <string name="stats_cost_per_request">Gastos bawat request</string>
+    <string name="stats_cache_reported">Cache na iniulat ng provider</string>
+    <string name="stats_efficiency_note">Tantya ang mga gastos mula sa listahan ng presyo. Ang cache na iniulat ng provider ay ang bahagi ng mga request na ang bilang ng naka-cache na token ay galing sa usage report ng provider; tinatantya ng app ang iba.</string>
+    <string name="stats_by_conversation">Ayon sa usapan</string>
+    <string name="stats_conversation_line">%1$s token · %2$s req · %3$s%% naka-cache</string>
+    <string name="stats_by_task">Ayon sa gawain</string>
+    <string name="stats_task_line">%1$s token · %2$s req · %3$s/req · %4$s%% naka-cache</string>
+    <string name="cost_substep_title">Model para sa buod (opsyonal)</string>
+    <string name="cost_substep_desc">Ibuod ang mahahabang chat habang nagko-compact gamit ang mas murang model na pipiliin mo. Naka-off bilang default.</string>
+    <string name="cost_substep_model">Model ID</string>
+    <string name="cost_substep_save">Gamitin ang model na ito para sa mga buod</string>
+    <string name="cost_substep_note">Ginagamit lang para sa mga buod ng compaction. Kung hindi available ang model, walang key, pumalya, o mas mahal kaysa sa model ng chat, ang sariling model ng chat ang magbubuod at sasabihin ito ng chat.</string>
+</resources>

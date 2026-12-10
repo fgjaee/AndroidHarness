@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">Was der Agent ausführen kann</string>
+    <string name="backend_dashboard_intro">Jeder Weg, auf dem AndroidHarness Befehle auf diesem Telefon ausführen kann, sein aktueller Zustand und was er ermöglicht. Hier wird kein neuer Zugriff angefordert.</string>
+    <string name="backend_dashboard_check">Erneut prüfen</string>
+</resources>

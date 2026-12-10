@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">පිරිවැය සහ සන්දර්භය</string>
+    <string name="cost_controls_intro">එක් එක් කාර්යයට මාදිලියට කොපමණ යැවිය හැකිද යන්න පාලනය කරයි. මෙහි පෙන්වන පිරිවැය ටෝකන ගණන් සහ නාමාවලි මිල ගණන් අනුව ඇස්තමේන්තු මිස සපයන්නාගේ ඉන්වොයිසියක් නොවේ.</string>
+    <string name="cost_profile_title">ක්‍රියාත්මක කිරීමේ පැතිකඩ</string>
+    <string name="cost_profile_economy">ආර්ථික (Lite නියෝජිත)</string>
+    <string name="cost_profile_economy_desc">කෙටි උපදෙස්, මූලික මෙවලම් පමණි, 32K සන්දර්භය, තර්කනය අඩු මට්ටමට සීමිතයි. කාර්යය තමන්ගේම සීමාවක් නොතැබුවහොත්, එක් ධාවනයකදී ඉල්ලීම් 60කට පසු විරාම වේ.</string>
+    <string name="cost_profile_balanced">සමබර (නිර්දේශිත)</string>
+    <string name="cost_profile_balanced_desc">සියලු මෙවලම්, ස්වයංක්‍රීය සංක්ෂේපණය සහිත 128K සන්දර්භය, දිගු මෙවලම් ප්‍රතිදානය දෝෂ රඳවා සාරාංශ කෙරේ. සම්පූර්ණ ප්‍රතිදානය උපාංගයේම පවතී. කාර්යය තමන්ගේම සීමාවක් නොතැබුවහොත්, එක් ධාවනයකදී ඉල්ලීම් 120කට පසු විරාම වේ.</string>
+    <string name="cost_profile_performance">කාර්ය සාධනය</string>
+    <string name="cost_profile_performance_desc">මාදිලියේ සම්පූර්ණ සන්දර්භ කවුළුව සහ විශාල මෙවලම් ප්‍රතිදානය, සංකීර්ණ දෝෂ නිරාකරණය සඳහා. වැඩිම පිරිවැය. කාර්යය තමන්ගේම සීමාවක් නොතැබුවහොත්, එක් ධාවනයකදී ඉල්ලීම් 250කට පසු විරාම වේ.</string>
+    <string name="cost_budget_title">සන්දර්භ අයවැය</string>
+    <string name="cost_budget_desc">ස්වයංක්‍රීය පැතිකඩේ අයවැය භාවිත කරයි. මාදිලිය හෝ උපරිම සන්දර්භ කවුළු සැකසුම ඉඩ දෙන ප්‍රමාණය අයවැය කිසිදා ඉක්මවන්නේ නැත.</string>
+    <string name="cost_budget_auto">ස්වයංක්‍රීය</string>
+    <string name="cost_daily_limit">දෛනික වියදම් සීමාව (USD)</string>
+    <string name="cost_chat_limit">කතාබහකට වියදම් සීමාව (USD)</string>
+    <string name="cost_limit_hint">0 = සීමාවක් නැත. සීමාවට ළඟා වන කාර්යය විරාම වේ; නැවත ආරම්භ කරන්න තට්ටු කළ විට එම කාර්යය පමණක් දිගටම යයි.</string>
+    <string name="cost_limit_save">සීමා සුරකින්න</string>
+    <string name="cost_limit_invalid">ඩොලර් ප්‍රමාණයක් ඇතුළත් කරන්න, 0 හෝ ඊට වැඩි.</string>
+    <string name="cost_today">අද (ඇස්තමේන්තු): ඉල්ලීම් %2$d කින් %1$s, ආදාන ටෝකන %3$s සහ ප්‍රතිදාන ටෝකන %4$s</string>
+    <string name="cost_audit_title">ඉල්ලීම් විගණනය (මෙම උපාංගය)</string>
+    <string name="cost_audit_empty">තවම මාදිලි ඉල්ලීම් කිසිවක් වාර්තා වී නැත.</string>
+    <string name="cost_audit_summary">ඉල්ලීම් %1$d, එක් එක් එකට ආදාන ටෝකන %2$s පමණ. ආදානයෙන් %3$s පෙර ඉල්ලීමේ ආරම්භයම නැවත විය (හැඹිලිගත කළ හැකි). ඉල්ලීම් %4$d ක් පද්ධති විමසුම හෝ මෙවලම් වෙනස් කළේය.</string>
+    <string name="cost_audit_note">ප්‍රමාණ පමණි; පණිවිඩ පෙළ වාර්තා නොකෙරේ. සපයන්නා වාර්තා කළ හැඹිලි ගැළපීම් සන්දර්භ පැනලයේ සහ සංඛ්‍යාලේඛනවල ඇත.</string>
+    <string name="cost_audit_clear">විගණනය හිස් කරන්න</string>
+    <string name="stats_efficiency_title">කාර්යක්ෂමතාව</string>
+    <string name="stats_input_per_request">ඉල්ලීමකට ආදානය</string>
+    <string name="stats_output_per_request">ඉල්ලීමකට ප්‍රතිදානය</string>
+    <string name="stats_cost_per_request">ඉල්ලීමකට පිරිවැය</string>
+    <string name="stats_cache_reported">සපයන්නා වාර්තා කළ හැඹිලිය</string>
+    <string name="stats_efficiency_note">පිරිවැය ලැයිස්තු මිල ගණන් අනුව ඇස්තමේන්තු වේ. සපයන්නා වාර්තා කළ හැඹිලිය යනු හැඹිලිගත ටෝකන ගණන සපයන්නාගේ භාවිත වාර්තාවෙන් ලැබුණු ඉල්ලීම්වල කොටසයි; ඉතිරිය යෙදුම ඇස්තමේන්තු කරයි.</string>
+    <string name="stats_by_conversation">සංවාදය අනුව</string>
+    <string name="stats_conversation_line">ටෝකන %1$s · ඉල්ලීම් %2$s · හැඹිලියෙන් %3$s%%</string>
+    <string name="stats_by_task">කාර්යය අනුව</string>
+    <string name="stats_task_line">ටෝකන %1$s · ඉල්ලීම් %2$s · %3$s/ඉල්ලීම · හැඹිලියෙන් %4$s%%</string>
+    <string name="cost_substep_title">සාරාංශ මාදිලිය (විකල්ප)</string>
+    <string name="cost_substep_desc">සංක්ෂේපණයේදී දිගු කතාබස් ඔබ තෝරන ලාභදායී මාදිලියකින් සාරාංශ කරන්න. පෙරනිමියෙන් අක්‍රියයි.</string>
+    <string name="cost_substep_model">මාදිලි ID</string>
+    <string name="cost_substep_save">සාරාංශ සඳහා මෙම මාදිලිය භාවිත කරන්න</string>
+    <string name="cost_substep_note">සංක්ෂේපණ සාරාංශ සඳහා පමණක් භාවිත වේ. මාදිලිය නොමැති නම්, යතුරක් නැති නම්, අසාර්ථක වුවහොත් හෝ කතාබහේ මාදිලියට වඩා මිල අධික නම්, කතාබහේම මාදිලිය සාරාංශ කරන අතර කතාබහ එය පවසයි.</string>
+</resources>

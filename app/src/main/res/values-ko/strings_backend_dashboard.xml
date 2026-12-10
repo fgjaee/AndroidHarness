@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">에이전트가 실행할 수 있는 것</string>
+    <string name="backend_dashboard_intro">AndroidHarness가 이 휴대전화에서 명령을 실행할 수 있는 모든 방법, 현재 상태, 그리고 가능한 작업입니다. 여기서는 새 액세스를 요청하지 않습니다.</string>
+    <string name="backend_dashboard_check">다시 확인</string>
+</resources>

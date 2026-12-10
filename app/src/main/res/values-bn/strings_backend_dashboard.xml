@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">এজেন্ট কী চালাতে পারে</string>
+    <string name="backend_dashboard_intro">এই ফোনে AndroidHarness যেসব উপায়ে কমান্ড চালাতে পারে, তাদের বর্তমান অবস্থা এবং সেগুলো কী সম্ভব করে। এখানে কোনো নতুন অ্যাক্সেস চাওয়া হয় না।</string>
+    <string name="backend_dashboard_check">আবার পরীক্ষা করুন</string>
+</resources>

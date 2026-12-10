@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">エージェントが実行できること</string>
+    <string name="backend_dashboard_intro">AndroidHarness がこのスマートフォンでコマンドを実行できる各方法と、その現在の状態、できること。ここで新しいアクセスを求めることはありません。</string>
+    <string name="backend_dashboard_check">再確認</string>
+</resources>

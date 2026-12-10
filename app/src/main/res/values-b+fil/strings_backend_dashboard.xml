@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">Ano ang kayang patakbuhin ng agent</string>
+    <string name="backend_dashboard_intro">Bawat paraan ng AndroidHarness para magpatakbo ng mga command sa teleponong ito, ang kasalukuyang estado nito, at ang nagagawa nito. Walang bagong access na hinihingi rito.</string>
+    <string name="backend_dashboard_check">Suriin muli</string>
+</resources>

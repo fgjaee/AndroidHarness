@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">Стоимость и контекст</string>
+    <string name="cost_controls_intro">Определяет, сколько каждая задача может отправить модели. Стоимость здесь — оценка по числу токенов и ценам каталога, а не счёт провайдера.</string>
+    <string name="cost_profile_title">Профиль выполнения</string>
+    <string name="cost_profile_economy">Эконом (Lite-агент)</string>
+    <string name="cost_profile_economy_desc">Короткие инструкции, только основные инструменты, контекст 32K, рассуждения не выше «Низкого». Пауза после 60 запросов за запуск, если задача не задаёт свой лимит.</string>
+    <string name="cost_profile_balanced">Сбалансированный (рекомендуется)</string>
+    <string name="cost_profile_balanced_desc">Все инструменты, контекст 128K с автоматическим сжатием, длинный вывод инструментов сокращается с сохранением ошибок. Полный вывод остаётся на устройстве. Пауза после 120 запросов за запуск, если задача не задаёт свой лимит.</string>
+    <string name="cost_profile_performance">Производительность</string>
+    <string name="cost_profile_performance_desc">Всё окно контекста модели и более длинный вывод инструментов, для сложной отладки. Самый дорогой. Пауза после 250 запросов за запуск, если задача не задаёт свой лимит.</string>
+    <string name="cost_budget_title">Бюджет контекста</string>
+    <string name="cost_budget_desc">«Авто» использует бюджет профиля. Бюджет никогда не превышает того, что допускает модель или настройка максимального размера контекста.</string>
+    <string name="cost_budget_auto">Авто</string>
+    <string name="cost_daily_limit">Дневной лимит расходов (USD)</string>
+    <string name="cost_chat_limit">Лимит расходов на чат (USD)</string>
+    <string name="cost_limit_hint">0 = без лимита. Задача, достигшая лимита, ставится на паузу; кнопка «Возобновить» продолжает только эту задачу.</string>
+    <string name="cost_limit_save">Сохранить лимиты</string>
+    <string name="cost_limit_invalid">Введите сумму в долларах, 0 или больше.</string>
+    <string name="cost_today">Сегодня (оценка): %1$s за %2$d запросов, %3$s входных и %4$s выходных токенов</string>
+    <string name="cost_audit_title">Аудит запросов (это устройство)</string>
+    <string name="cost_audit_empty">Запросов к модели пока не записано.</string>
+    <string name="cost_audit_summary">Запросов: %1$d, примерно по %2$s входных токенов. %3$s входа повторяли начало предыдущего запроса (можно кэшировать). Запросов, изменивших системный промпт или инструменты: %4$d.</string>
+    <string name="cost_audit_note">Только размеры; текст сообщений не записывается. Попадания в кэш, о которых сообщил провайдер, есть на панели контекста и в статистике.</string>
+    <string name="cost_audit_clear">Очистить аудит</string>
+    <string name="stats_efficiency_title">Эффективность</string>
+    <string name="stats_input_per_request">Вход на запрос</string>
+    <string name="stats_output_per_request">Выход на запрос</string>
+    <string name="stats_cost_per_request">Стоимость запроса</string>
+    <string name="stats_cache_reported">Кэш по данным провайдера</string>
+    <string name="stats_efficiency_note">Стоимость оценивается по прайс-листу. Кэш по данным провайдера — доля запросов, для которых число кэшированных токенов взято из отчёта провайдера об использовании; остальное оценивает приложение.</string>
+    <string name="stats_by_conversation">По беседам</string>
+    <string name="stats_conversation_line">%1$s токенов · %2$s запр. · %3$s%% из кэша</string>
+    <string name="stats_by_task">По задачам</string>
+    <string name="stats_task_line">%1$s токенов · %2$s запр. · %3$s/запр. · %4$s%% из кэша</string>
+    <string name="cost_substep_title">Модель для сводок (необязательно)</string>
+    <string name="cost_substep_desc">Сжимать длинные чаты с помощью выбранной вами более дешёвой модели. По умолчанию выключено.</string>
+    <string name="cost_substep_model">ID модели</string>
+    <string name="cost_substep_save">Использовать эту модель для сводок</string>
+    <string name="cost_substep_note">Используется только для сводок при сжатии. Если модель недоступна, нет ключа, произошла ошибка или она дороже модели чата, сводку делает сама модель чата, и чат сообщает об этом.</string>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">Kosten und Kontext</string>
+    <string name="cost_controls_intro">Legt fest, wie viel jede Aufgabe an das Modell senden darf. Die Kosten hier sind Schätzungen aus Tokenzahlen und Katalogpreisen, keine Rechnung des Anbieters.</string>
+    <string name="cost_profile_title">Ausführungsprofil</string>
+    <string name="cost_profile_economy">Sparsam (Lite-Agent)</string>
+    <string name="cost_profile_economy_desc">Kurze Anweisungen, nur Kernwerkzeuge, 32K Kontext, Reasoning auf Niedrig begrenzt. Pausiert nach 60 Anfragen pro Lauf, außer die Aufgabe setzt ein eigenes Limit.</string>
+    <string name="cost_profile_balanced">Ausgewogen (empfohlen)</string>
+    <string name="cost_profile_balanced_desc">Alle Werkzeuge, 128K Kontext mit automatischer Verdichtung, lange Werkzeugausgaben zusammengefasst, Fehler bleiben erhalten. Die vollständige Ausgabe bleibt auf dem Gerät. Pausiert nach 120 Anfragen pro Lauf, außer die Aufgabe setzt ein eigenes Limit.</string>
+    <string name="cost_profile_performance">Leistung</string>
+    <string name="cost_profile_performance_desc">Das ganze Kontextfenster des Modells und längere Werkzeugausgaben, für komplexes Debugging. Am teuersten. Pausiert nach 250 Anfragen pro Lauf, außer die Aufgabe setzt ein eigenes Limit.</string>
+    <string name="cost_budget_title">Kontextbudget</string>
+    <string name="cost_budget_desc">Automatisch nutzt das Budget des Profils. Ein Budget überschreitet nie, was das Modell oder die Einstellung Maximales Kontextfenster zulässt.</string>
+    <string name="cost_budget_auto">Auto</string>
+    <string name="cost_daily_limit">Tägliches Ausgabenlimit (USD)</string>
+    <string name="cost_chat_limit">Ausgabenlimit pro Chat (USD)</string>
+    <string name="cost_limit_hint">0 = kein Limit. Eine Aufgabe, die ein Limit erreicht, pausiert; Fortsetzen lässt nur diese Aufgabe weiterlaufen.</string>
+    <string name="cost_limit_save">Limits speichern</string>
+    <string name="cost_limit_invalid">Gib einen Dollarbetrag ein, 0 oder mehr.</string>
+    <string name="cost_today">Heute (geschätzt): %1$s für %2$d Anfragen, %3$s Eingabe- und %4$s Ausgabe-Tokens</string>
+    <string name="cost_audit_title">Anfrageprotokoll (dieses Gerät)</string>
+    <string name="cost_audit_empty">Noch keine Modellanfragen aufgezeichnet.</string>
+    <string name="cost_audit_summary">%1$d Anfragen, je etwa %2$s Eingabe-Tokens. %3$s der Eingabe wiederholten den Anfang der vorherigen Anfrage (cachebar). %4$d Anfragen änderten den Systemprompt oder die Werkzeuge.</string>
+    <string name="cost_audit_note">Nur Größen; kein Nachrichtentext wird gespeichert. Vom Anbieter gemeldete Cache-Treffer stehen im Kontextbereich und in der Statistik.</string>
+    <string name="cost_audit_clear">Protokoll löschen</string>
+    <string name="stats_efficiency_title">Effizienz</string>
+    <string name="stats_input_per_request">Eingabe pro Anfrage</string>
+    <string name="stats_output_per_request">Ausgabe pro Anfrage</string>
+    <string name="stats_cost_per_request">Kosten pro Anfrage</string>
+    <string name="stats_cache_reported">Vom Anbieter gemeldeter Cache</string>
+    <string name="stats_efficiency_note">Kosten sind Schätzungen aus Listenpreisen. Vom Anbieter gemeldeter Cache ist der Anteil der Anfragen, deren Cache-Tokenzahlen aus dem Nutzungsbericht des Anbieters stammen; den Rest schätzt die App.</string>
+    <string name="stats_by_conversation">Nach Unterhaltung</string>
+    <string name="stats_conversation_line">%1$s Tokens · %2$s Anfr. · %3$s%% im Cache</string>
+    <string name="stats_by_task">Nach Aufgabe</string>
+    <string name="stats_task_line">%1$s Tokens · %2$s Anfr. · %3$s/Anfr. · %4$s%% im Cache</string>
+    <string name="cost_substep_title">Zusammenfassungsmodell (optional)</string>
+    <string name="cost_substep_desc">Lange Chats beim Verdichten mit einem günstigeren Modell deiner Wahl zusammenfassen. Standardmäßig aus.</string>
+    <string name="cost_substep_model">Modell-ID</string>
+    <string name="cost_substep_save">Dieses Modell für Zusammenfassungen nutzen</string>
+    <string name="cost_substep_note">Nur für Verdichtungszusammenfassungen. Ist das Modell nicht verfügbar, fehlt ein Schlüssel, schlägt es fehl oder kostet es mehr als das Modell des Chats, fasst das Modell des Chats selbst zusammen und der Chat sagt es.</string>
+</resources>

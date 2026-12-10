@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">代理可以執行什麼</string>
+    <string name="backend_dashboard_intro">AndroidHarness 在這支手機上執行指令的每種方式、其目前狀態以及它能做什麼。這裡不會要求任何新的存取權。</string>
+    <string name="backend_dashboard_check">重新檢查</string>
+</resources>

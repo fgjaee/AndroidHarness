@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">लागत और संदर्भ</string>
+    <string name="cost_controls_intro">तय करता है कि हर काम मॉडल को कितना भेज सकता है। यहाँ दिखाई गई लागत टोकन गिनती और कैटलॉग कीमतों से अनुमानित है, प्रदाता का बिल नहीं।</string>
+    <string name="cost_profile_title">निष्पादन प्रोफ़ाइल</string>
+    <string name="cost_profile_economy">किफ़ायती (लाइट एजेंट)</string>
+    <string name="cost_profile_economy_desc">छोटे निर्देश, केवल मुख्य टूल, 32K संदर्भ, रीज़निंग निम्न तक सीमित। जब तक काम अपनी सीमा तय न करे, हर रन में 60 अनुरोधों के बाद रुकता है।</string>
+    <string name="cost_profile_balanced">संतुलित (सुझाया गया)</string>
+    <string name="cost_profile_balanced_desc">सभी टूल, स्वचालित संक्षेपण के साथ 128K संदर्भ, लंबा टूल आउटपुट त्रुटियाँ रखते हुए सारांशित। पूरा आउटपुट डिवाइस पर रहता है। जब तक काम अपनी सीमा तय न करे, हर रन में 120 अनुरोधों के बाद रुकता है।</string>
+    <string name="cost_profile_performance">परफ़ॉर्मेंस</string>
+    <string name="cost_profile_performance_desc">मॉडल की पूरी संदर्भ विंडो और बड़ा टूल आउटपुट, जटिल डीबगिंग के लिए। सबसे महँगा। जब तक काम अपनी सीमा तय न करे, हर रन में 250 अनुरोधों के बाद रुकता है।</string>
+    <string name="cost_budget_title">संदर्भ बजट</string>
+    <string name="cost_budget_desc">स्वचालित प्रोफ़ाइल का बजट इस्तेमाल करता है। बजट कभी भी मॉडल या अधिकतम संदर्भ विंडो सेटिंग की अनुमति से ज़्यादा नहीं होता।</string>
+    <string name="cost_budget_auto">स्वचालित</string>
+    <string name="cost_daily_limit">दैनिक ख़र्च सीमा (USD)</string>
+    <string name="cost_chat_limit">प्रति चैट ख़र्च सीमा (USD)</string>
+    <string name="cost_limit_hint">0 = कोई सीमा नहीं। सीमा तक पहुँचने वाला काम रुक जाता है; फिर से शुरू करें पर टैप करने से सिर्फ़ वही काम आगे चलता है।</string>
+    <string name="cost_limit_save">सीमाएँ सहेजें</string>
+    <string name="cost_limit_invalid">डॉलर में राशि डालें, 0 या उससे ज़्यादा।</string>
+    <string name="cost_today">आज (अनुमानित): %2$d अनुरोधों में %1$s, %3$s इनपुट और %4$s आउटपुट टोकन</string>
+    <string name="cost_audit_title">अनुरोध ऑडिट (यह डिवाइस)</string>
+    <string name="cost_audit_empty">अभी तक कोई मॉडल अनुरोध दर्ज नहीं हुआ।</string>
+    <string name="cost_audit_summary">%1$d अनुरोध, हर एक में लगभग %2$s इनपुट टोकन। इनपुट का %3$s पिछले अनुरोध की शुरुआत को दोहराता था (कैश करने योग्य)। %4$d अनुरोधों ने सिस्टम प्रॉम्प्ट या टूल बदले।</string>
+    <string name="cost_audit_note">केवल आकार; कोई संदेश टेक्स्ट दर्ज नहीं होता। प्रदाता द्वारा बताए कैश हिट संदर्भ पैनल और आँकड़ों में हैं।</string>
+    <string name="cost_audit_clear">ऑडिट साफ़ करें</string>
+    <string name="stats_efficiency_title">दक्षता</string>
+    <string name="stats_input_per_request">प्रति अनुरोध इनपुट</string>
+    <string name="stats_output_per_request">प्रति अनुरोध आउटपुट</string>
+    <string name="stats_cost_per_request">प्रति अनुरोध लागत</string>
+    <string name="stats_cache_reported">प्रदाता द्वारा बताया कैश</string>
+    <string name="stats_efficiency_note">लागत सूची कीमतों से अनुमानित है। प्रदाता द्वारा बताया कैश उन अनुरोधों का हिस्सा है जिनकी कैश टोकन गिनती प्रदाता की उपयोग रिपोर्ट से आई; बाकी का अनुमान ऐप लगाता है।</string>
+    <string name="stats_by_conversation">बातचीत के अनुसार</string>
+    <string name="stats_conversation_line">%1$s टोकन · %2$s अनुरोध · %3$s%% कैश से</string>
+    <string name="stats_by_task">काम के अनुसार</string>
+    <string name="stats_task_line">%1$s टोकन · %2$s अनुरोध · %3$s/अनुरोध · %4$s%% कैश से</string>
+    <string name="cost_substep_title">सारांश मॉडल (वैकल्पिक)</string>
+    <string name="cost_substep_desc">संक्षेपण के दौरान लंबी चैट को आपके चुने सस्ते मॉडल से सारांशित करें। डिफ़ॉल्ट रूप से बंद।</string>
+    <string name="cost_substep_model">मॉडल ID</string>
+    <string name="cost_substep_save">सारांश के लिए यह मॉडल इस्तेमाल करें</string>
+    <string name="cost_substep_note">केवल संक्षेपण सारांश के लिए। अगर मॉडल उपलब्ध नहीं है, उसकी कुंजी नहीं है, वह विफल होता है या चैट के मॉडल से महँगा है, तो चैट का अपना मॉडल सारांश बनाता है और चैट यह बताती है।</string>
+</resources>

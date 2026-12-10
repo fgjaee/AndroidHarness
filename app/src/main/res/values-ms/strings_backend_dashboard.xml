@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">Apa yang boleh dijalankan ejen</string>
+    <string name="backend_dashboard_intro">Setiap cara AndroidHarness boleh menjalankan arahan pada telefon ini, keadaannya sekarang dan apa yang dibolehkannya. Tiada akses baharu diminta di sini.</string>
+    <string name="backend_dashboard_check">Semak semula</string>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">비용 및 컨텍스트</string>
+    <string name="cost_controls_intro">각 작업이 모델에 보낼 수 있는 양을 설정합니다. 여기 표시된 비용은 토큰 수와 카탈로그 가격으로 추정한 값이며 제공업체 청구서가 아닙니다.</string>
+    <string name="cost_profile_title">실행 프로필</string>
+    <string name="cost_profile_economy">절약 (라이트 에이전트)</string>
+    <string name="cost_profile_economy_desc">짧은 지침, 핵심 도구만, 32K 컨텍스트, 추론은 낮음까지. 작업이 자체 한도를 정하지 않으면 실행당 요청 60회 후 일시 중지됩니다.</string>
+    <string name="cost_profile_balanced">균형 (권장)</string>
+    <string name="cost_profile_balanced_desc">모든 도구, 자동 압축이 있는 128K 컨텍스트, 긴 도구 출력은 오류를 남기고 요약. 전체 출력은 기기에 남습니다. 작업이 자체 한도를 정하지 않으면 실행당 요청 120회 후 일시 중지됩니다.</string>
+    <string name="cost_profile_performance">성능</string>
+    <string name="cost_profile_performance_desc">모델의 전체 컨텍스트 창과 더 긴 도구 출력으로 복잡한 디버깅에 적합. 비용이 가장 큽니다. 작업이 자체 한도를 정하지 않으면 실행당 요청 250회 후 일시 중지됩니다.</string>
+    <string name="cost_budget_title">컨텍스트 예산</string>
+    <string name="cost_budget_desc">자동은 프로필의 예산을 사용합니다. 예산은 모델이나 최대 컨텍스트 창 설정이 허용하는 범위를 넘지 않습니다.</string>
+    <string name="cost_budget_auto">자동</string>
+    <string name="cost_daily_limit">일일 지출 한도 (USD)</string>
+    <string name="cost_chat_limit">채팅별 지출 한도 (USD)</string>
+    <string name="cost_limit_hint">0 = 한도 없음. 한도에 도달한 작업은 일시 중지되며, 재개를 탭하면 그 작업만 계속됩니다.</string>
+    <string name="cost_limit_save">한도 저장</string>
+    <string name="cost_limit_invalid">0 이상의 달러 금액을 입력하세요.</string>
+    <string name="cost_today">오늘 (추정): 요청 %2$d회에 %1$s, 입력 토큰 %3$s, 출력 토큰 %4$s</string>
+    <string name="cost_audit_title">요청 감사 (이 기기)</string>
+    <string name="cost_audit_empty">아직 기록된 모델 요청이 없습니다.</string>
+    <string name="cost_audit_summary">요청 %1$d회, 각각 입력 토큰 약 %2$s. 입력의 %3$s가 이전 요청의 시작 부분과 같았습니다 (캐시 가능). 요청 %4$d회가 시스템 프롬프트나 도구를 변경했습니다.</string>
+    <string name="cost_audit_note">크기만 기록하며 메시지 내용은 기록하지 않습니다. 제공업체가 보고한 캐시 적중은 컨텍스트 패널과 통계에 있습니다.</string>
+    <string name="cost_audit_clear">감사 기록 지우기</string>
+    <string name="stats_efficiency_title">효율</string>
+    <string name="stats_input_per_request">요청당 입력</string>
+    <string name="stats_output_per_request">요청당 출력</string>
+    <string name="stats_cost_per_request">요청당 비용</string>
+    <string name="stats_cache_reported">제공업체 보고 캐시</string>
+    <string name="stats_efficiency_note">비용은 정가로 추정한 값입니다. 제공업체 보고 캐시는 캐시된 토큰 수가 제공업체 사용량 보고서에서 온 요청의 비율이며, 나머지는 앱이 추정합니다.</string>
+    <string name="stats_by_conversation">대화별</string>
+    <string name="stats_conversation_line">토큰 %1$s · 요청 %2$s · 캐시 %3$s%%</string>
+    <string name="stats_by_task">작업별</string>
+    <string name="stats_task_line">토큰 %1$s · 요청 %2$s · %3$s/요청 · 캐시 %4$s%%</string>
+    <string name="cost_substep_title">요약 모델 (선택)</string>
+    <string name="cost_substep_desc">압축할 때 직접 고른 더 저렴한 모델로 긴 채팅을 요약합니다. 기본값은 꺼짐입니다.</string>
+    <string name="cost_substep_model">모델 ID</string>
+    <string name="cost_substep_save">요약에 이 모델 사용</string>
+    <string name="cost_substep_note">압축 요약에만 사용됩니다. 모델을 쓸 수 없거나, 키가 없거나, 실패하거나, 채팅 모델보다 비싸면 채팅 자체 모델이 요약하고 채팅에 그 사실이 표시됩니다.</string>
+</resources>

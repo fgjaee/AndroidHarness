@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">コストとコンテキスト</string>
+    <string name="cost_controls_intro">各タスクがモデルに送信できる量を設定します。ここに表示されるコストはトークン数とカタログ価格からの推定値で、プロバイダーの請求額ではありません。</string>
+    <string name="cost_profile_title">実行プロファイル</string>
+    <string name="cost_profile_economy">エコノミー（Lite エージェント）</string>
+    <string name="cost_profile_economy_desc">短い指示、基本ツールのみ、32K コンテキスト、推論は「低」まで。タスクが独自の上限を設定しない限り、1 回の実行で 60 リクエスト後に一時停止します。</string>
+    <string name="cost_profile_balanced">バランス（推奨）</string>
+    <string name="cost_profile_balanced_desc">すべてのツール、自動圧縮付きの 128K コンテキスト、長いツール出力はエラーを残して要約。完全な出力は端末に残ります。タスクが独自の上限を設定しない限り、1 回の実行で 120 リクエスト後に一時停止します。</string>
+    <string name="cost_profile_performance">パフォーマンス</string>
+    <string name="cost_profile_performance_desc">モデルのコンテキストウィンドウ全体と長めのツール出力で、複雑なデバッグ向け。最もコストがかかります。タスクが独自の上限を設定しない限り、1 回の実行で 250 リクエスト後に一時停止します。</string>
+    <string name="cost_budget_title">コンテキスト予算</string>
+    <string name="cost_budget_desc">自動ではプロファイルの予算を使います。予算がモデルや「最大コンテキストウィンドウ」設定の上限を超えることはありません。</string>
+    <string name="cost_budget_auto">自動</string>
+    <string name="cost_daily_limit">1 日の支出上限（USD）</string>
+    <string name="cost_chat_limit">チャットごとの支出上限（USD）</string>
+    <string name="cost_limit_hint">0 = 上限なし。上限に達したタスクは一時停止し、「再開」をタップするとそのタスクだけが続行します。</string>
+    <string name="cost_limit_save">上限を保存</string>
+    <string name="cost_limit_invalid">0 以上のドル金額を入力してください。</string>
+    <string name="cost_today">今日（推定）：%2$d リクエストで %1$s、入力 %3$s トークン、出力 %4$s トークン</string>
+    <string name="cost_audit_title">リクエスト監査（この端末）</string>
+    <string name="cost_audit_empty">モデルへのリクエストはまだ記録されていません。</string>
+    <string name="cost_audit_summary">%1$d リクエスト、それぞれ入力約 %2$s トークン。入力の %3$s は前回のリクエストの先頭と同じでした（キャッシュ可能）。%4$d リクエストでシステムプロンプトまたはツールが変わりました。</string>
+    <string name="cost_audit_note">サイズのみ記録し、メッセージ本文は記録しません。プロバイダーが報告したキャッシュヒットはコンテキストパネルと統計にあります。</string>
+    <string name="cost_audit_clear">監査をクリア</string>
+    <string name="stats_efficiency_title">効率</string>
+    <string name="stats_input_per_request">リクエストあたりの入力</string>
+    <string name="stats_output_per_request">リクエストあたりの出力</string>
+    <string name="stats_cost_per_request">リクエストあたりのコスト</string>
+    <string name="stats_cache_reported">プロバイダー報告のキャッシュ</string>
+    <string name="stats_efficiency_note">コストは定価からの推定値です。プロバイダー報告のキャッシュは、キャッシュ済みトークン数がプロバイダーの使用量レポートから得られたリクエストの割合で、残りはアプリが推定しています。</string>
+    <string name="stats_by_conversation">会話別</string>
+    <string name="stats_conversation_line">%1$s トークン · %2$s 件 · キャッシュ %3$s%%</string>
+    <string name="stats_by_task">タスク別</string>
+    <string name="stats_task_line">%1$s トークン · %2$s 件 · %3$s/件 · キャッシュ %4$s%%</string>
+    <string name="cost_substep_title">要約モデル（任意）</string>
+    <string name="cost_substep_desc">圧縮時に、選んだ安価なモデルで長いチャットを要約します。既定ではオフです。</string>
+    <string name="cost_substep_model">モデル ID</string>
+    <string name="cost_substep_save">このモデルで要約する</string>
+    <string name="cost_substep_note">圧縮時の要約にのみ使います。モデルが使えない、キーがない、失敗した、またはチャットのモデルより高い場合は、チャット自身のモデルが要約し、チャットにその旨が表示されます。</string>
+</resources>

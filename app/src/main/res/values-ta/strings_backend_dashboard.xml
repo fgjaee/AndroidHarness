@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">ஏஜென்ட் எதை இயக்க முடியும்</string>
+    <string name="backend_dashboard_intro">இந்த ஃபோனில் AndroidHarness கட்டளைகளை இயக்கக்கூடிய ஒவ்வொரு வழியும், அதன் தற்போதைய நிலையும், அது எதைச் சாத்தியமாக்குகிறது என்பதும். இங்கு புதிய அணுகல் எதுவும் கோரப்படாது.</string>
+    <string name="backend_dashboard_check">மீண்டும் சரிபார்</string>
+</resources>

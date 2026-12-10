@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">ค่าใช้จ่ายและบริบท</string>
+    <string name="cost_controls_intro">กำหนดว่าแต่ละงานส่งข้อมูลให้โมเดลได้มากเท่าใด ค่าใช้จ่ายที่แสดงเป็นการประมาณจากจำนวนโทเค็นและราคาในแคตตาล็อก ไม่ใช่ใบแจ้งหนี้จากผู้ให้บริการ</string>
+    <string name="cost_profile_title">โปรไฟล์การทำงาน</string>
+    <string name="cost_profile_economy">ประหยัด (เอเจนต์ Lite)</string>
+    <string name="cost_profile_economy_desc">คำสั่งสั้น เครื่องมือหลักเท่านั้น บริบท 32K การให้เหตุผลจำกัดที่ระดับต่ำ หยุดชั่วคราวหลัง 60 คำขอต่อการรัน เว้นแต่งานกำหนดขีดจำกัดเอง</string>
+    <string name="cost_profile_balanced">สมดุล (แนะนำ)</string>
+    <string name="cost_profile_balanced_desc">เครื่องมือครบ บริบท 128K พร้อมการบีบอัดอัตโนมัติ เอาต์พุตเครื่องมือที่ยาวจะถูกสรุปโดยคงข้อผิดพลาดไว้ เอาต์พุตฉบับเต็มยังอยู่บนอุปกรณ์ หยุดชั่วคราวหลัง 120 คำขอต่อการรัน เว้นแต่งานกำหนดขีดจำกัดเอง</string>
+    <string name="cost_profile_performance">ประสิทธิภาพ</string>
+    <string name="cost_profile_performance_desc">หน้าต่างบริบททั้งหมดของโมเดลและเอาต์พุตเครื่องมือที่ใหญ่ขึ้น สำหรับการดีบักที่ซับซ้อน แพงที่สุด หยุดชั่วคราวหลัง 250 คำขอต่อการรัน เว้นแต่งานกำหนดขีดจำกัดเอง</string>
+    <string name="cost_budget_title">งบบริบท</string>
+    <string name="cost_budget_desc">อัตโนมัติใช้งบของโปรไฟล์ งบจะไม่เกินที่โมเดลหรือการตั้งค่าหน้าต่างบริบทสูงสุดอนุญาต</string>
+    <string name="cost_budget_auto">อัตโนมัติ</string>
+    <string name="cost_daily_limit">ขีดจำกัดการใช้จ่ายรายวัน (USD)</string>
+    <string name="cost_chat_limit">ขีดจำกัดการใช้จ่ายต่อแชต (USD)</string>
+    <string name="cost_limit_hint">0 = ไม่จำกัด งานที่ถึงขีดจำกัดจะหยุดชั่วคราว การแตะดำเนินการต่อจะให้เฉพาะงานนั้นทำงานต่อ</string>
+    <string name="cost_limit_save">บันทึกขีดจำกัด</string>
+    <string name="cost_limit_invalid">ป้อนจำนวนเงินดอลลาร์ ตั้งแต่ 0 ขึ้นไป</string>
+    <string name="cost_today">วันนี้ (ประมาณ): %1$s จาก %2$d คำขอ โทเค็นอินพุต %3$s และเอาต์พุต %4$s</string>
+    <string name="cost_audit_title">การตรวจสอบคำขอ (อุปกรณ์นี้)</string>
+    <string name="cost_audit_empty">ยังไม่มีคำขอโมเดลที่บันทึกไว้</string>
+    <string name="cost_audit_summary">%1$d คำขอ แต่ละคำขอใช้โทเค็นอินพุตประมาณ %2$s อินพุต %3$s ซ้ำกับส่วนต้นของคำขอก่อนหน้า (แคชได้) %4$d คำขอเปลี่ยนพรอมต์ระบบหรือเครื่องมือ</string>
+    <string name="cost_audit_note">บันทึกเฉพาะขนาด ไม่บันทึกข้อความ การเข้าแคชที่ผู้ให้บริการรายงานอยู่ในแผงบริบทและสถิติ</string>
+    <string name="cost_audit_clear">ล้างการตรวจสอบ</string>
+    <string name="stats_efficiency_title">ประสิทธิภาพการใช้</string>
+    <string name="stats_input_per_request">อินพุตต่อคำขอ</string>
+    <string name="stats_output_per_request">เอาต์พุตต่อคำขอ</string>
+    <string name="stats_cost_per_request">ค่าใช้จ่ายต่อคำขอ</string>
+    <string name="stats_cache_reported">แคชที่ผู้ให้บริการรายงาน</string>
+    <string name="stats_efficiency_note">ค่าใช้จ่ายเป็นการประมาณจากราคาตั้ง แคชที่ผู้ให้บริการรายงานคือสัดส่วนของคำขอที่จำนวนโทเค็นในแคชมาจากรายงานการใช้งานของผู้ให้บริการ ส่วนที่เหลือแอปประมาณเอง</string>
+    <string name="stats_by_conversation">ตามการสนทนา</string>
+    <string name="stats_conversation_line">%1$s โทเค็น · %2$s คำขอ · แคช %3$s%%</string>
+    <string name="stats_by_task">ตามงาน</string>
+    <string name="stats_task_line">%1$s โทเค็น · %2$s คำขอ · %3$s/คำขอ · แคช %4$s%%</string>
+    <string name="cost_substep_title">โมเดลสรุป (ไม่บังคับ)</string>
+    <string name="cost_substep_desc">สรุปแชตยาวระหว่างการบีบอัดด้วยโมเดลที่ถูกกว่าซึ่งคุณเลือก ปิดไว้โดยค่าเริ่มต้น</string>
+    <string name="cost_substep_model">รหัสโมเดล</string>
+    <string name="cost_substep_save">ใช้โมเดลนี้สำหรับการสรุป</string>
+    <string name="cost_substep_note">ใช้เฉพาะการสรุปตอนบีบอัด หากโมเดลไม่พร้อมใช้งาน ไม่มีคีย์ ล้มเหลว หรือแพงกว่าโมเดลของแชต โมเดลของแชตจะสรุปเองและแชตจะแจ้งให้ทราบ</string>
+</resources>

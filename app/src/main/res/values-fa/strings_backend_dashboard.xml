@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">عامل چه چیزهایی را می‌تواند اجرا کند</string>
+    <string name="backend_dashboard_intro">هر روشی که AndroidHarness می‌تواند با آن روی این گوشی فرمان اجرا کند، وضعیت فعلی آن و آنچه ممکن می‌سازد. اینجا هیچ دسترسی تازه‌ای درخواست نمی‌شود.</string>
+    <string name="backend_dashboard_check">بررسی دوباره</string>
+</resources>

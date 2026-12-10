@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">නියෝජිතයාට ධාවනය කළ හැකි දේ</string>
+    <string name="backend_dashboard_intro">මෙම දුරකථනයේ AndroidHarness හට විධාන ධාවනය කළ හැකි සෑම ක්‍රමයක්ම, එහි වත්මන් තත්ත්වය සහ එය හැකි කරන දේ. මෙහිදී නව ප්‍රවේශයක් ඉල්ලන්නේ නැත.</string>
+    <string name="backend_dashboard_check">නැවත පරීක්ෂා කරන්න</string>
+</resources>

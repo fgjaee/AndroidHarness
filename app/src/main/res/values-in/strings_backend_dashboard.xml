@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">Yang dapat dijalankan agen</string>
+    <string name="backend_dashboard_intro">Setiap cara AndroidHarness dapat menjalankan perintah di ponsel ini, statusnya saat ini, dan apa yang dimungkinkannya. Tidak ada akses baru yang diminta di sini.</string>
+    <string name="backend_dashboard_check">Periksa lagi</string>
+</resources>

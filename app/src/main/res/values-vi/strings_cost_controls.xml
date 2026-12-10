@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">Chi phí và ngữ cảnh</string>
+    <string name="cost_controls_intro">Kiểm soát lượng dữ liệu mỗi tác vụ được gửi đến mô hình. Chi phí hiển thị ở đây là ước tính từ số token và giá niêm yết, không phải hóa đơn của nhà cung cấp.</string>
+    <string name="cost_profile_title">Hồ sơ thực thi</string>
+    <string name="cost_profile_economy">Tiết kiệm (Agent Lite)</string>
+    <string name="cost_profile_economy_desc">Hướng dẫn ngắn, chỉ công cụ cốt lõi, ngữ cảnh 32K, suy luận giới hạn ở mức Thấp. Tạm dừng sau 60 yêu cầu mỗi lần chạy trừ khi tác vụ tự đặt giới hạn.</string>
+    <string name="cost_profile_balanced">Cân bằng (khuyên dùng)</string>
+    <string name="cost_profile_balanced_desc">Đầy đủ công cụ, ngữ cảnh 128K với nén tự động, đầu ra công cụ dài được tóm tắt nhưng giữ lại lỗi. Đầu ra đầy đủ vẫn ở trên thiết bị. Tạm dừng sau 120 yêu cầu mỗi lần chạy trừ khi tác vụ tự đặt giới hạn.</string>
+    <string name="cost_profile_performance">Hiệu năng</string>
+    <string name="cost_profile_performance_desc">Toàn bộ cửa sổ ngữ cảnh của mô hình và đầu ra công cụ lớn hơn, cho việc gỡ lỗi phức tạp. Tốn kém nhất. Tạm dừng sau 250 yêu cầu mỗi lần chạy trừ khi tác vụ tự đặt giới hạn.</string>
+    <string name="cost_budget_title">Ngân sách ngữ cảnh</string>
+    <string name="cost_budget_desc">Tự động dùng ngân sách của hồ sơ. Ngân sách không bao giờ vượt quá mức mô hình hoặc cài đặt Cửa sổ ngữ cảnh tối đa cho phép.</string>
+    <string name="cost_budget_auto">Tự động</string>
+    <string name="cost_daily_limit">Giới hạn chi tiêu hằng ngày (USD)</string>
+    <string name="cost_chat_limit">Giới hạn chi tiêu mỗi cuộc trò chuyện (USD)</string>
+    <string name="cost_limit_hint">0 = không giới hạn. Tác vụ chạm giới hạn sẽ tạm dừng; nhấn Tiếp tục chỉ cho tác vụ đó chạy tiếp.</string>
+    <string name="cost_limit_save">Lưu giới hạn</string>
+    <string name="cost_limit_invalid">Nhập số tiền bằng đô la, từ 0 trở lên.</string>
+    <string name="cost_today">Hôm nay (ước tính): %1$s cho %2$d yêu cầu, %3$s token đầu vào và %4$s token đầu ra</string>
+    <string name="cost_audit_title">Kiểm tra yêu cầu (thiết bị này)</string>
+    <string name="cost_audit_empty">Chưa ghi nhận yêu cầu nào đến mô hình.</string>
+    <string name="cost_audit_summary">%1$d yêu cầu, mỗi yêu cầu khoảng %2$s token đầu vào. %3$s đầu vào lặp lại phần mở đầu của yêu cầu trước (có thể lưu cache). %4$d yêu cầu đã thay đổi lời nhắc hệ thống hoặc công cụ.</string>
+    <string name="cost_audit_note">Chỉ kích thước; không ghi lại nội dung tin nhắn. Lượt trúng cache do nhà cung cấp báo cáo có trong bảng ngữ cảnh và Thống kê.</string>
+    <string name="cost_audit_clear">Xóa dữ liệu kiểm tra</string>
+    <string name="stats_efficiency_title">Hiệu quả</string>
+    <string name="stats_input_per_request">Đầu vào mỗi yêu cầu</string>
+    <string name="stats_output_per_request">Đầu ra mỗi yêu cầu</string>
+    <string name="stats_cost_per_request">Chi phí mỗi yêu cầu</string>
+    <string name="stats_cache_reported">Cache do nhà cung cấp báo cáo</string>
+    <string name="stats_efficiency_note">Chi phí là ước tính từ giá niêm yết. Cache do nhà cung cấp báo cáo là tỷ lệ yêu cầu có số token cache lấy từ báo cáo sử dụng của nhà cung cấp; phần còn lại do ứng dụng ước tính.</string>
+    <string name="stats_by_conversation">Theo cuộc trò chuyện</string>
+    <string name="stats_conversation_line">%1$s token · %2$s yêu cầu · %3$s%% từ cache</string>
+    <string name="stats_by_task">Theo tác vụ</string>
+    <string name="stats_task_line">%1$s token · %2$s yêu cầu · %3$s/yêu cầu · %4$s%% từ cache</string>
+    <string name="cost_substep_title">Mô hình tóm tắt (tùy chọn)</string>
+    <string name="cost_substep_desc">Tóm tắt các cuộc trò chuyện dài khi nén bằng một mô hình rẻ hơn do bạn chọn. Mặc định tắt.</string>
+    <string name="cost_substep_model">ID mô hình</string>
+    <string name="cost_substep_save">Dùng mô hình này để tóm tắt</string>
+    <string name="cost_substep_note">Chỉ dùng cho bản tóm tắt khi nén. Nếu mô hình không khả dụng, thiếu khóa, gặp lỗi hoặc đắt hơn mô hình của cuộc trò chuyện, chính mô hình của cuộc trò chuyện sẽ tóm tắt và cuộc trò chuyện sẽ thông báo.</string>
+</resources>

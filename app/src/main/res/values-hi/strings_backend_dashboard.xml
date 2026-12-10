@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title">एजेंट क्या चला सकता है</string>
+    <string name="backend_dashboard_intro">हर तरीका जिससे AndroidHarness इस फ़ोन पर कमांड चला सकता है, उसकी मौजूदा स्थिति और उससे क्या संभव होता है। यहाँ कोई नई पहुँच नहीं माँगी जाती।</string>
+    <string name="backend_dashboard_check">फिर से जाँचें</string>
+</resources>

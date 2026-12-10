@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">成本與上下文</string>
+    <string name="cost_controls_intro">控制每個任務可以傳送給模型多少內容。此處顯示的費用是根據 token 數和目錄價格估算，並非服務商帳單。</string>
+    <string name="cost_profile_title">執行設定檔</string>
+    <string name="cost_profile_economy">經濟（輕量代理）</string>
+    <string name="cost_profile_economy_desc">簡短指令，僅核心工具，32K 上下文，推理上限為「低」。除非任務自行設定上限，每次執行 60 次請求後暫停。</string>
+    <string name="cost_profile_balanced">均衡（建議）</string>
+    <string name="cost_profile_balanced_desc">全部工具，128K 上下文並自動壓縮，長工具輸出會被摘要但保留錯誤。完整輸出保存在裝置上。除非任務自行設定上限，每次執行 120 次請求後暫停。</string>
+    <string name="cost_profile_performance">效能</string>
+    <string name="cost_profile_performance_desc">使用模型的完整上下文視窗和更長的工具輸出，適合複雜除錯。費用最高。除非任務自行設定上限，每次執行 250 次請求後暫停。</string>
+    <string name="cost_budget_title">上下文預算</string>
+    <string name="cost_budget_desc">自動會使用設定檔的預算。預算絕不會超過模型或「最大上下文視窗」設定允許的範圍。</string>
+    <string name="cost_budget_auto">自動</string>
+    <string name="cost_daily_limit">每日支出上限（美元）</string>
+    <string name="cost_chat_limit">每個聊天的支出上限（美元）</string>
+    <string name="cost_limit_hint">0 = 不限。達到上限的任務會暫停；點按「繼續」只讓該任務繼續執行。</string>
+    <string name="cost_limit_save">儲存上限</string>
+    <string name="cost_limit_invalid">請輸入 0 或以上的美元金額。</string>
+    <string name="cost_today">今天（估算）：%2$d 次請求共 %1$s，輸入 %3$s token，輸出 %4$s token</string>
+    <string name="cost_audit_title">請求稽核（本裝置）</string>
+    <string name="cost_audit_empty">尚未記錄任何模型請求。</string>
+    <string name="cost_audit_summary">%1$d 次請求，每次約 %2$s 個輸入 token。%3$s 的輸入與上一次請求的開頭相同（可快取）。%4$d 次請求變更了系統提示或工具。</string>
+    <string name="cost_audit_note">僅記錄大小，不記錄訊息內容。服務商回報的快取命中可在上下文面板和統計中查看。</string>
+    <string name="cost_audit_clear">清除稽核</string>
+    <string name="stats_efficiency_title">效率</string>
+    <string name="stats_input_per_request">每次請求輸入</string>
+    <string name="stats_output_per_request">每次請求輸出</string>
+    <string name="stats_cost_per_request">每次請求費用</string>
+    <string name="stats_cache_reported">服務商回報的快取</string>
+    <string name="stats_efficiency_note">費用依牌價估算。服務商回報的快取是指快取 token 數來自服務商用量報告的請求所占比例；其餘由應用程式估算。</string>
+    <string name="stats_by_conversation">依對話</string>
+    <string name="stats_conversation_line">%1$s token · %2$s 次 · 快取 %3$s%%</string>
+    <string name="stats_by_task">依任務</string>
+    <string name="stats_task_line">%1$s token · %2$s 次 · %3$s/次 · 快取 %4$s%%</string>
+    <string name="cost_substep_title">摘要模型（選用）</string>
+    <string name="cost_substep_desc">壓縮時使用你選擇的較便宜模型來摘要長聊天。預設關閉。</string>
+    <string name="cost_substep_model">模型 ID</string>
+    <string name="cost_substep_save">使用此模型產生摘要</string>
+    <string name="cost_substep_note">僅用於壓縮摘要。如果該模型無法使用、沒有金鑰、失敗或比聊天模型更貴，則由聊天自己的模型摘要，並在聊天中說明。</string>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">খরচ ও প্রসঙ্গ</string>
+    <string name="cost_controls_intro">প্রতিটি কাজ মডেলে কতটা পাঠাতে পারবে তা নিয়ন্ত্রণ করে। এখানে দেখানো খরচ টোকেন সংখ্যা ও ক্যাটালগ দাম থেকে অনুমান, প্রদানকারীর বিল নয়।</string>
+    <string name="cost_profile_title">এক্সিকিউশন প্রোফাইল</string>
+    <string name="cost_profile_economy">সাশ্রয়ী (লাইট এজেন্ট)</string>
+    <string name="cost_profile_economy_desc">সংক্ষিপ্ত নির্দেশনা, শুধু মূল টুল, 32K প্রসঙ্গ, রিজনিং নিম্ন পর্যন্ত সীমিত। কাজ নিজের সীমা না দিলে প্রতি রানে 60টি অনুরোধের পর থামে।</string>
+    <string name="cost_profile_balanced">ভারসাম্যপূর্ণ (প্রস্তাবিত)</string>
+    <string name="cost_profile_balanced_desc">সব টুল, স্বয়ংক্রিয় সংকোচনসহ 128K প্রসঙ্গ, লম্বা টুল আউটপুট ত্রুটি রেখে সংক্ষেপ করা হয়। পুরো আউটপুট ডিভাইসে থাকে। কাজ নিজের সীমা না দিলে প্রতি রানে 120টি অনুরোধের পর থামে।</string>
+    <string name="cost_profile_performance">পারফরম্যান্স</string>
+    <string name="cost_profile_performance_desc">মডেলের পুরো প্রসঙ্গ উইন্ডো এবং বড় টুল আউটপুট, জটিল ডিবাগিংয়ের জন্য। সবচেয়ে ব্যয়বহুল। কাজ নিজের সীমা না দিলে প্রতি রানে 250টি অনুরোধের পর থামে।</string>
+    <string name="cost_budget_title">প্রসঙ্গ বাজেট</string>
+    <string name="cost_budget_desc">স্বয়ংক্রিয় প্রোফাইলের বাজেট ব্যবহার করে। বাজেট কখনও মডেল বা সর্বোচ্চ প্রসঙ্গ উইন্ডো সেটিং যা অনুমতি দেয় তার বেশি হয় না।</string>
+    <string name="cost_budget_auto">স্বয়ংক্রিয়</string>
+    <string name="cost_daily_limit">দৈনিক খরচের সীমা (USD)</string>
+    <string name="cost_chat_limit">প্রতি চ্যাটে খরচের সীমা (USD)</string>
+    <string name="cost_limit_hint">0 = কোনো সীমা নেই। সীমায় পৌঁছানো কাজ থেমে যায়; আবার শুরু করুন ট্যাপ করলে শুধু সেই কাজটি চলতে থাকে।</string>
+    <string name="cost_limit_save">সীমা সংরক্ষণ করুন</string>
+    <string name="cost_limit_invalid">ডলারে একটি পরিমাণ লিখুন, 0 বা তার বেশি।</string>
+    <string name="cost_today">আজ (আনুমানিক): %2$dটি অনুরোধে %1$s, %3$s ইনপুট ও %4$s আউটপুট টোকেন</string>
+    <string name="cost_audit_title">অনুরোধ অডিট (এই ডিভাইস)</string>
+    <string name="cost_audit_empty">এখনও কোনো মডেল অনুরোধ রেকর্ড হয়নি।</string>
+    <string name="cost_audit_summary">%1$dটি অনুরোধ, প্রতিটিতে প্রায় %2$s ইনপুট টোকেন। ইনপুটের %3$s আগের অনুরোধের শুরু পুনরাবৃত্তি করেছে (ক্যাশযোগ্য)। %4$dটি অনুরোধ সিস্টেম প্রম্পট বা টুল বদলেছে।</string>
+    <string name="cost_audit_note">শুধু আকার; কোনো বার্তার লেখা রেকর্ড হয় না। প্রদানকারীর জানানো ক্যাশ হিট প্রসঙ্গ প্যানেল ও পরিসংখ্যানে আছে।</string>
+    <string name="cost_audit_clear">অডিট মুছুন</string>
+    <string name="stats_efficiency_title">দক্ষতা</string>
+    <string name="stats_input_per_request">প্রতি অনুরোধে ইনপুট</string>
+    <string name="stats_output_per_request">প্রতি অনুরোধে আউটপুট</string>
+    <string name="stats_cost_per_request">প্রতি অনুরোধে খরচ</string>
+    <string name="stats_cache_reported">প্রদানকারীর জানানো ক্যাশ</string>
+    <string name="stats_efficiency_note">খরচ তালিকা মূল্য থেকে অনুমান। প্রদানকারীর জানানো ক্যাশ হলো সেই অনুরোধের অংশ যাদের ক্যাশ টোকেন সংখ্যা প্রদানকারীর ব্যবহার রিপোর্ট থেকে এসেছে; বাকিটা অ্যাপ অনুমান করে।</string>
+    <string name="stats_by_conversation">কথোপকথন অনুযায়ী</string>
+    <string name="stats_conversation_line">%1$s টোকেন · %2$s অনুরোধ · %3$s%% ক্যাশ থেকে</string>
+    <string name="stats_by_task">কাজ অনুযায়ী</string>
+    <string name="stats_task_line">%1$s টোকেন · %2$s অনুরোধ · %3$s/অনুরোধ · %4$s%% ক্যাশ থেকে</string>
+    <string name="cost_substep_title">সারাংশ মডেল (ঐচ্ছিক)</string>
+    <string name="cost_substep_desc">সংকোচনের সময় আপনার বেছে নেওয়া সস্তা মডেল দিয়ে লম্বা চ্যাটের সারাংশ করুন। ডিফল্টে বন্ধ।</string>
+    <string name="cost_substep_model">মডেল ID</string>
+    <string name="cost_substep_save">সারাংশের জন্য এই মডেল ব্যবহার করুন</string>
+    <string name="cost_substep_note">শুধু সংকোচনের সারাংশে ব্যবহৃত হয়। মডেল উপলব্ধ না হলে, কী না থাকলে, ব্যর্থ হলে বা চ্যাটের মডেলের চেয়ে দামি হলে চ্যাটের নিজের মডেল সারাংশ করে এবং চ্যাট তা জানায়।</string>
+</resources>

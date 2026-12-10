@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">செலவும் சூழலும்</string>
+    <string name="cost_controls_intro">ஒவ்வொரு பணியும் மாடலுக்கு எவ்வளவு அனுப்பலாம் என்பதைக் கட்டுப்படுத்துகிறது. இங்கு காட்டப்படும் செலவுகள் டோக்கன் எண்ணிக்கை மற்றும் பட்டியல் விலைகளிலிருந்து மதிப்பிடப்பட்டவை, வழங்குநரின் கட்டணச் சீட்டு அல்ல.</string>
+    <string name="cost_profile_title">இயக்க சுயவிவரம்</string>
+    <string name="cost_profile_economy">சிக்கனம் (லைட் ஏஜென்ட்)</string>
+    <string name="cost_profile_economy_desc">சுருக்கமான அறிவுறுத்தல்கள், முக்கிய கருவிகள் மட்டும், 32K சூழல், பகுத்தறிவு குறைவு வரை. பணி தனக்கென வரம்பு அமைக்காவிட்டால், ஒவ்வொரு இயக்கத்திலும் 60 கோரிக்கைகளுக்குப் பிறகு இடைநிறுத்தப்படும்.</string>
+    <string name="cost_profile_balanced">சமநிலை (பரிந்துரைக்கப்பட்டது)</string>
+    <string name="cost_profile_balanced_desc">எல்லா கருவிகளும், தானியங்கு சுருக்கத்துடன் 128K சூழல், நீண்ட கருவி வெளியீடு பிழைகளைத் தக்கவைத்து சுருக்கப்படும். முழு வெளியீடு சாதனத்திலேயே இருக்கும். பணி தனக்கென வரம்பு அமைக்காவிட்டால், ஒவ்வொரு இயக்கத்திலும் 120 கோரிக்கைகளுக்குப் பிறகு இடைநிறுத்தப்படும்.</string>
+    <string name="cost_profile_performance">செயல்திறன்</string>
+    <string name="cost_profile_performance_desc">மாடலின் முழு சூழல் சாளரமும் பெரிய கருவி வெளியீடும், சிக்கலான பிழைதிருத்தத்துக்கு. அதிக செலவு. பணி தனக்கென வரம்பு அமைக்காவிட்டால், ஒவ்வொரு இயக்கத்திலும் 250 கோரிக்கைகளுக்குப் பிறகு இடைநிறுத்தப்படும்.</string>
+    <string name="cost_budget_title">சூழல் வரவுசெலவு</string>
+    <string name="cost_budget_desc">தானியங்கு சுயவிவரத்தின் வரவுசெலவைப் பயன்படுத்தும். மாடல் அல்லது அதிகபட்ச சூழல் சாளர அமைப்பு அனுமதிப்பதை வரவுசெலவு ஒருபோதும் மீறாது.</string>
+    <string name="cost_budget_auto">தானியங்கு</string>
+    <string name="cost_daily_limit">தினசரி செலவு வரம்பு (USD)</string>
+    <string name="cost_chat_limit">ஒவ்வொரு அரட்டைக்கான செலவு வரம்பு (USD)</string>
+    <string name="cost_limit_hint">0 = வரம்பு இல்லை. வரம்பை அடையும் பணி இடைநிறுத்தப்படும்; மீண்டும் தொடங்கு என்பதைத் தட்டினால் அந்தப் பணி மட்டும் தொடரும்.</string>
+    <string name="cost_limit_save">வரம்புகளைச் சேமி</string>
+    <string name="cost_limit_invalid">டாலரில் ஒரு தொகையை உள்ளிடவும், 0 அல்லது அதற்கு மேல்.</string>
+    <string name="cost_today">இன்று (மதிப்பீடு): %2$d கோரிக்கைகளில் %1$s, %3$s உள்ளீடு மற்றும் %4$s வெளியீடு டோக்கன்கள்</string>
+    <string name="cost_audit_title">கோரிக்கை தணிக்கை (இந்தச் சாதனம்)</string>
+    <string name="cost_audit_empty">இன்னும் மாடல் கோரிக்கைகள் எதுவும் பதிவாகவில்லை.</string>
+    <string name="cost_audit_summary">%1$d கோரிக்கைகள், ஒவ்வொன்றிலும் சுமார் %2$s உள்ளீடு டோக்கன்கள். உள்ளீட்டில் %3$s முந்தைய கோரிக்கையின் தொடக்கத்தையே மீண்டும் கொண்டிருந்தது (கேஷ் செய்யக்கூடியது). %4$d கோரிக்கைகள் கணினி ப்ராம்ப்ட் அல்லது கருவிகளை மாற்றின.</string>
+    <string name="cost_audit_note">அளவுகள் மட்டும்; செய்தி உரை எதுவும் பதிவாகாது. வழங்குநர் தெரிவித்த கேஷ் வெற்றிகள் சூழல் பலகத்திலும் புள்ளிவிவரங்களிலும் உள்ளன.</string>
+    <string name="cost_audit_clear">தணிக்கையை அழி</string>
+    <string name="stats_efficiency_title">திறன்</string>
+    <string name="stats_input_per_request">ஒரு கோரிக்கைக்கான உள்ளீடு</string>
+    <string name="stats_output_per_request">ஒரு கோரிக்கைக்கான வெளியீடு</string>
+    <string name="stats_cost_per_request">ஒரு கோரிக்கைக்கான செலவு</string>
+    <string name="stats_cache_reported">வழங்குநர் தெரிவித்த கேஷ்</string>
+    <string name="stats_efficiency_note">செலவுகள் பட்டியல் விலைகளிலிருந்து மதிப்பிடப்பட்டவை. வழங்குநர் தெரிவித்த கேஷ் என்பது கேஷ் டோக்கன் எண்ணிக்கை வழங்குநரின் பயன்பாட்டு அறிக்கையிலிருந்து வந்த கோரிக்கைகளின் பங்கு; மீதியை ஆப் மதிப்பிடுகிறது.</string>
+    <string name="stats_by_conversation">உரையாடல் வாரியாக</string>
+    <string name="stats_conversation_line">%1$s டோக்கன்கள் · %2$s கோரிக்கை · %3$s%% கேஷிலிருந்து</string>
+    <string name="stats_by_task">பணி வாரியாக</string>
+    <string name="stats_task_line">%1$s டோக்கன்கள் · %2$s கோரிக்கை · %3$s/கோரிக்கை · %4$s%% கேஷிலிருந்து</string>
+    <string name="cost_substep_title">சுருக்க மாடல் (விருப்பத்தேர்வு)</string>
+    <string name="cost_substep_desc">சுருக்கும்போது நீண்ட அரட்டைகளை நீங்கள் தேர்ந்தெடுக்கும் மலிவான மாடலால் சுருக்கவும். இயல்பாக முடக்கப்பட்டுள்ளது.</string>
+    <string name="cost_substep_model">மாடல் ID</string>
+    <string name="cost_substep_save">சுருக்கங்களுக்கு இந்த மாடலைப் பயன்படுத்து</string>
+    <string name="cost_substep_note">சுருக்கச் சுருக்கங்களுக்கு மட்டுமே பயன்படும். மாடல் கிடைக்கவில்லை, சாவி இல்லை, தோல்வியடைந்தது அல்லது அரட்டையின் மாடலை விட விலை அதிகம் என்றால், அரட்டையின் சொந்த மாடலே சுருக்கும், அரட்டை அதைத் தெரிவிக்கும்.</string>
+</resources>

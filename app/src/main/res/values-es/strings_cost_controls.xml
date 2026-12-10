@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">Coste y contexto</string>
+    <string name="cost_controls_intro">Controla cuánto puede enviar cada tarea al modelo. Los costes mostrados son estimaciones a partir de recuentos de tokens y precios de catálogo, no una factura del proveedor.</string>
+    <string name="cost_profile_title">Perfil de ejecución</string>
+    <string name="cost_profile_economy">Económico (Agente Lite)</string>
+    <string name="cost_profile_economy_desc">Instrucciones breves, solo herramientas básicas, contexto de 32K, razonamiento limitado a Bajo. Se pausa tras 60 solicitudes por ejecución salvo que la tarea fije su propio límite.</string>
+    <string name="cost_profile_balanced">Equilibrado (recomendado)</string>
+    <string name="cost_profile_balanced_desc">Todas las herramientas, contexto de 128K con compactación automática, salida larga de herramientas resumida conservando los errores. La salida completa se queda en el dispositivo. Se pausa tras 120 solicitudes por ejecución salvo que la tarea fije su propio límite.</string>
+    <string name="cost_profile_performance">Rendimiento</string>
+    <string name="cost_profile_performance_desc">Toda la ventana de contexto del modelo y salida de herramientas más amplia, para depuración compleja. Es lo más caro. Se pausa tras 250 solicitudes por ejecución salvo que la tarea fije su propio límite.</string>
+    <string name="cost_budget_title">Presupuesto de contexto</string>
+    <string name="cost_budget_desc">Automático usa el presupuesto del perfil. Un presupuesto nunca supera lo que permiten el modelo o el ajuste Ventana de contexto máxima.</string>
+    <string name="cost_budget_auto">Auto</string>
+    <string name="cost_daily_limit">Límite de gasto diario (USD)</string>
+    <string name="cost_chat_limit">Límite de gasto por chat (USD)</string>
+    <string name="cost_limit_hint">0 = sin límite. Una tarea que alcanza un límite se pausa; al tocar Reanudar, solo esa tarea continúa.</string>
+    <string name="cost_limit_save">Guardar límites</string>
+    <string name="cost_limit_invalid">Introduce una cantidad en dólares, 0 o más.</string>
+    <string name="cost_today">Hoy (estimado): %1$s en %2$d solicitudes, %3$s tokens de entrada y %4$s de salida</string>
+    <string name="cost_audit_title">Auditoría de solicitudes (este dispositivo)</string>
+    <string name="cost_audit_empty">Aún no se han registrado solicitudes al modelo.</string>
+    <string name="cost_audit_summary">%1$d solicitudes, unos %2$s tokens de entrada cada una. %3$s de la entrada repitió el inicio de la solicitud anterior (cacheable). %4$d solicitudes cambiaron el prompt del sistema o las herramientas.</string>
+    <string name="cost_audit_note">Solo tamaños; no se guarda el texto de los mensajes. Los aciertos de caché informados por el proveedor están en el panel de contexto y en Estadísticas.</string>
+    <string name="cost_audit_clear">Borrar auditoría</string>
+    <string name="stats_efficiency_title">Eficiencia</string>
+    <string name="stats_input_per_request">Entrada por solicitud</string>
+    <string name="stats_output_per_request">Salida por solicitud</string>
+    <string name="stats_cost_per_request">Coste por solicitud</string>
+    <string name="stats_cache_reported">Caché informada por el proveedor</string>
+    <string name="stats_efficiency_note">Los costes son estimaciones a partir de precios de lista. La caché informada por el proveedor es la proporción de solicitudes cuyos tokens en caché vienen del informe de uso del proveedor; el resto los estima la app.</string>
+    <string name="stats_by_conversation">Por conversación</string>
+    <string name="stats_conversation_line">%1$s tokens · %2$s sol. · %3$s%% en caché</string>
+    <string name="stats_by_task">Por tarea</string>
+    <string name="stats_task_line">%1$s tokens · %2$s sol. · %3$s/sol. · %4$s%% en caché</string>
+    <string name="cost_substep_title">Modelo de resumen (opcional)</string>
+    <string name="cost_substep_desc">Resume los chats largos durante la compactación con un modelo más barato que elijas. Desactivado por defecto.</string>
+    <string name="cost_substep_model">ID del modelo</string>
+    <string name="cost_substep_save">Usar este modelo para los resúmenes</string>
+    <string name="cost_substep_note">Solo se usa para los resúmenes de compactación. Si el modelo no está disponible, no tiene clave, falla o cuesta más que el modelo del chat, resume el propio modelo del chat y el chat lo indica.</string>
+</resources>

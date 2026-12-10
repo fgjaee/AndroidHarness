@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">التكلفة والسياق</string>
+    <string name="cost_controls_intro">يتحكم في مقدار ما يمكن لكل مهمة إرساله إلى النموذج. التكاليف المعروضة هنا تقديرات من عدد الرموز وأسعار الكتالوج، وليست فاتورة من المزوّد.</string>
+    <string name="cost_profile_title">ملف التنفيذ</string>
+    <string name="cost_profile_economy">اقتصادي (وكيل خفيف)</string>
+    <string name="cost_profile_economy_desc">تعليمات قصيرة، الأدوات الأساسية فقط، سياق 32K، والاستدلال محدود عند منخفض. يتوقف مؤقتًا بعد 60 طلبًا في كل تشغيل ما لم تحدد المهمة حدها الخاص.</string>
+    <string name="cost_profile_balanced">متوازن (مستحسن)</string>
+    <string name="cost_profile_balanced_desc">كل الأدوات، سياق 128K مع ضغط تلقائي، ومخرجات الأدوات الطويلة تُلخَّص مع إبقاء الأخطاء. تبقى المخرجات الكاملة على الجهاز. يتوقف مؤقتًا بعد 120 طلبًا في كل تشغيل ما لم تحدد المهمة حدها الخاص.</string>
+    <string name="cost_profile_performance">الأداء</string>
+    <string name="cost_profile_performance_desc">نافذة سياق النموذج كاملة ومخرجات أدوات أطول، لتصحيح الأخطاء المعقد. الأعلى تكلفة. يتوقف مؤقتًا بعد 250 طلبًا في كل تشغيل ما لم تحدد المهمة حدها الخاص.</string>
+    <string name="cost_budget_title">ميزانية السياق</string>
+    <string name="cost_budget_desc">تلقائي يستخدم ميزانية الملف. لا تتجاوز الميزانية أبدًا ما يسمح به النموذج أو إعداد أقصى نافذة سياق.</string>
+    <string name="cost_budget_auto">تلقائي</string>
+    <string name="cost_daily_limit">حد الإنفاق اليومي (USD)</string>
+    <string name="cost_chat_limit">حد الإنفاق لكل محادثة (USD)</string>
+    <string name="cost_limit_hint">0 = بلا حد. المهمة التي تبلغ حدًا تتوقف مؤقتًا؛ والنقر على استئناف يتيح لتلك المهمة وحدها المتابعة.</string>
+    <string name="cost_limit_save">حفظ الحدود</string>
+    <string name="cost_limit_invalid">أدخل مبلغًا بالدولار، 0 أو أكثر.</string>
+    <string name="cost_today">اليوم (تقديري): %1$s عبر %2$d طلبات، و%3$s رمز إدخال و%4$s رمز إخراج</string>
+    <string name="cost_audit_title">تدقيق الطلبات (هذا الجهاز)</string>
+    <string name="cost_audit_empty">لم تُسجَّل أي طلبات للنموذج بعد.</string>
+    <string name="cost_audit_summary">%1$d طلبات، نحو %2$s رمز إدخال لكل منها. كرر %3$s من الإدخال بداية الطلب السابق (قابل للتخزين المؤقت). غيّرت %4$d طلبات موجّه النظام أو الأدوات.</string>
+    <string name="cost_audit_note">الأحجام فقط؛ لا يُسجَّل نص الرسائل. نتائج التخزين المؤقت التي أبلغ عنها المزوّد موجودة في لوحة السياق وفي الإحصاءات.</string>
+    <string name="cost_audit_clear">مسح التدقيق</string>
+    <string name="stats_efficiency_title">الكفاءة</string>
+    <string name="stats_input_per_request">الإدخال لكل طلب</string>
+    <string name="stats_output_per_request">الإخراج لكل طلب</string>
+    <string name="stats_cost_per_request">التكلفة لكل طلب</string>
+    <string name="stats_cache_reported">التخزين المؤقت حسب المزوّد</string>
+    <string name="stats_efficiency_note">التكاليف تقديرات من أسعار القائمة. التخزين المؤقت حسب المزوّد هو نسبة الطلبات التي جاءت أعداد رموزها المخزنة من تقرير استخدام المزوّد؛ ويقدّر التطبيق الباقي.</string>
+    <string name="stats_by_conversation">حسب المحادثة</string>
+    <string name="stats_conversation_line">%1$s رمز · %2$s طلب · %3$s%% مخزّن</string>
+    <string name="stats_by_task">حسب المهمة</string>
+    <string name="stats_task_line">%1$s رمز · %2$s طلب · %3$s/طلب · %4$s%% مخزّن</string>
+    <string name="cost_substep_title">نموذج التلخيص (اختياري)</string>
+    <string name="cost_substep_desc">لخّص المحادثات الطويلة أثناء الضغط بنموذج أرخص تختاره. متوقف افتراضيًا.</string>
+    <string name="cost_substep_model">معرّف النموذج</string>
+    <string name="cost_substep_save">استخدام هذا النموذج للملخصات</string>
+    <string name="cost_substep_note">يُستخدم لملخصات الضغط فقط. إذا كان النموذج غير متاح أو بلا مفتاح أو فشل أو كان أغلى من نموذج المحادثة، يلخّص نموذج المحادثة نفسه وتذكر المحادثة ذلك.</string>
+</resources>

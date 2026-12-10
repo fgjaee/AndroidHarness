@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cost_controls_title">Biaya dan konteks</string>
+    <string name="cost_controls_intro">Mengatur seberapa banyak yang boleh dikirim setiap tugas ke model. Biaya di sini adalah perkiraan dari jumlah token dan harga katalog, bukan tagihan penyedia.</string>
+    <string name="cost_profile_title">Profil eksekusi</string>
+    <string name="cost_profile_economy">Hemat (Agen Lite)</string>
+    <string name="cost_profile_economy_desc">Instruksi singkat, hanya alat inti, konteks 32K, penalaran dibatasi Rendah. Dijeda setelah 60 permintaan per jalankan kecuali tugas menetapkan batasnya sendiri.</string>
+    <string name="cost_profile_balanced">Seimbang (disarankan)</string>
+    <string name="cost_profile_balanced_desc">Semua alat, konteks 128K dengan pemadatan otomatis, output alat yang panjang diringkas dengan error tetap dipertahankan. Output lengkap tetap di perangkat. Dijeda setelah 120 permintaan per jalankan kecuali tugas menetapkan batasnya sendiri.</string>
+    <string name="cost_profile_performance">Performa</string>
+    <string name="cost_profile_performance_desc">Seluruh jendela konteks model dan output alat yang lebih besar, untuk debugging yang rumit. Paling mahal. Dijeda setelah 250 permintaan per jalankan kecuali tugas menetapkan batasnya sendiri.</string>
+    <string name="cost_budget_title">Anggaran konteks</string>
+    <string name="cost_budget_desc">Otomatis memakai anggaran profil. Anggaran tidak pernah melebihi yang diizinkan model atau setelan Jendela konteks maksimum.</string>
+    <string name="cost_budget_auto">Otomatis</string>
+    <string name="cost_daily_limit">Batas pengeluaran harian (USD)</string>
+    <string name="cost_chat_limit">Batas pengeluaran per chat (USD)</string>
+    <string name="cost_limit_hint">0 = tanpa batas. Tugas yang mencapai batas akan dijeda; mengetuk Lanjutkan hanya membiarkan tugas itu berlanjut.</string>
+    <string name="cost_limit_save">Simpan batas</string>
+    <string name="cost_limit_invalid">Masukkan jumlah dolar, 0 atau lebih.</string>
+    <string name="cost_today">Hari ini (perkiraan): %1$s untuk %2$d permintaan, %3$s token input dan %4$s token output</string>
+    <string name="cost_audit_title">Audit permintaan (perangkat ini)</string>
+    <string name="cost_audit_empty">Belum ada permintaan model yang tercatat.</string>
+    <string name="cost_audit_summary">%1$d permintaan, masing-masing sekitar %2$s token input. %3$s dari input mengulang awal permintaan sebelumnya (dapat di-cache). %4$d permintaan mengubah prompt sistem atau alat.</string>
+    <string name="cost_audit_note">Hanya ukuran; teks pesan tidak dicatat. Cache hit yang dilaporkan penyedia ada di panel konteks dan Statistik.</string>
+    <string name="cost_audit_clear">Hapus audit</string>
+    <string name="stats_efficiency_title">Efisiensi</string>
+    <string name="stats_input_per_request">Input per permintaan</string>
+    <string name="stats_output_per_request">Output per permintaan</string>
+    <string name="stats_cost_per_request">Biaya per permintaan</string>
+    <string name="stats_cache_reported">Cache yang dilaporkan penyedia</string>
+    <string name="stats_efficiency_note">Biaya adalah perkiraan dari harga resmi. Cache yang dilaporkan penyedia adalah porsi permintaan yang jumlah token cache-nya berasal dari laporan penggunaan penyedia; sisanya diperkirakan oleh aplikasi.</string>
+    <string name="stats_by_conversation">Per percakapan</string>
+    <string name="stats_conversation_line">%1$s token · %2$s perm. · %3$s%% dari cache</string>
+    <string name="stats_by_task">Per tugas</string>
+    <string name="stats_task_line">%1$s token · %2$s perm. · %3$s/perm. · %4$s%% dari cache</string>
+    <string name="cost_substep_title">Model ringkasan (opsional)</string>
+    <string name="cost_substep_desc">Ringkas chat panjang saat pemadatan dengan model lebih murah pilihan Anda. Nonaktif secara default.</string>
+    <string name="cost_substep_model">ID model</string>
+    <string name="cost_substep_save">Gunakan model ini untuk ringkasan</string>
+    <string name="cost_substep_note">Hanya dipakai untuk ringkasan pemadatan. Jika model tidak tersedia, tidak punya kunci, gagal, atau lebih mahal dari model chat, model chat sendiri yang meringkas dan chat memberi tahu.</string>
+</resources>
