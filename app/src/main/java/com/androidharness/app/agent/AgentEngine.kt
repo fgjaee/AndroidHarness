@@ -1502,6 +1502,9 @@ class AgentEngine(
                 ?: runCatching { imageStore.resolve(ref) }.getOrNull()
         })
 
+    /** Receives usage from requests outside the run's own stream (plugin prompt hooks); set by RunManager. */
+    @Volatile var auxiliaryUsage: (suspend (sessionId: String, usage: AgentEvent.Usage) -> Unit)? = null
+
     /** What plugin hooks are told about this run, and how a prompt or agent hook asks the run's model. */
     private fun hookContext(
         sessionId: String, workspace: WorkspaceFs, permission: PermissionMode, mode: AgentMode,
@@ -1519,15 +1522,24 @@ class AgentEngine(
             serverNames = configuration.serverSources.filterValues { it.plugin != null }.mapValues { it.value.name },
             evaluate = { system, prompt ->
                 val answer = StringBuilder()
+                val usage = mutableListOf<com.androidharness.app.llm.StreamEvent.Usage>()
                 fun take(event: com.androidharness.app.llm.StreamEvent) {
                     when (event) {
                         is com.androidharness.app.llm.StreamEvent.TextDelta -> answer.append(event.text)
+                        is com.androidharness.app.llm.StreamEvent.Usage -> usage += event
                         is com.androidharness.app.llm.StreamEvent.Batch -> event.events.forEach(::take)
                         else -> Unit
                     }
                 }
                 providerFactory(config).streamChat(config, apiKey, system, listOf(ChatMessage(role = Role.USER, text = prompt)), emptyList(), options)
                     .collect { take(it) }
+                // Hook prompts are model requests too: they count toward usage and spending limits.
+                usage.forEach { event ->
+                    auxiliaryUsage?.invoke(sessionId, AgentEvent.Usage(event.inputTokens, event.outputTokens, event.cachedInputTokens,
+                        event.cacheWriteTokens, config.model, config.name, event.cacheReported,
+                        com.androidharness.app.llm.ModelsDev.exactCachePrices(config.baseUrl, config.model),
+                        providerKey = com.androidharness.app.llm.ModelsDev.providerKeyFor(config.baseUrl)))
+                }
                 answer.toString()
             },
         )

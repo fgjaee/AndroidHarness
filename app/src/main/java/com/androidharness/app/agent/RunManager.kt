@@ -286,7 +286,8 @@ class RunManager(
                         budget.add(event.inputTokens, event.outputTokens, price)
                         val usage = budget.usage()
                         controls.update(run.sessionId) {
-                            if (it.turnId != run.turnId) it else it.copy(usedTokens = usage.first, usedCost = usage.second, elapsedMs = usage.third)
+                            if (it.turnId != run.turnId) it else it.copy(usedTokens = usage.first, usedCost = usage.second, elapsedMs = usage.third,
+                                usedRequests = it.usedRequests + 1)
                         }
                     }
                     handleEvent(run.sessionId, event, run.turnId)
@@ -1443,6 +1444,44 @@ class RunManager(
             }
         }
 
+    /** List-price estimate for one request's usage; null when unknown (ChatGPT plans have no per-token price). */
+    private fun usagePrice(event: AgentEvent.Usage, fallbackProviderKey: String? = null): Double? =
+        if (event.providerName.startsWith("ChatGPT · ")) null else com.androidharness.app.llm.ModelPrices.estimateAt(
+            model = event.model, totalInputTokens = event.inputTokens.toLong(), outputTokens = event.outputTokens.toLong(),
+            cachedTokens = event.cachedInputTokens.toLong(), cacheWriteTokens = event.cacheWriteTokens.toLong(),
+            providerKey = event.providerKey ?: fallbackProviderKey, atMillis = System.currentTimeMillis())
+
+    /**
+     * Side questions, Live Mode, goal checks and plugin prompt hooks are model requests
+     * too: they count toward today's and this chat's spending like run requests do.
+     */
+    private fun chargeAuxiliary(sid: String, event: AgentEvent.Usage): Double? {
+        val price = usagePrice(event)
+        spendLedger?.add(price, event.inputTokens, event.outputTokens)
+        controls.update(sid) { it.copy(sessionCost = it.sessionCost + (price ?: 0.0)) }
+        return price
+    }
+
+    /** Why the daily or chat spending limit stops automated work in this chat, or null. */
+    private suspend fun spendingStop(sid: String): String? {
+        val current = controls.flow(sid).value
+        val verdict = com.androidharness.app.data.SpendingLimits.check(spendLedger?.today()?.cost ?: 0.0, current.sessionCost,
+            settings.settings.first(), current.budgetOverride)
+        return (verdict as? com.androidharness.app.data.SpendingLimits.Verdict.Stop)?.message
+    }
+
+    init {
+        engine.auxiliaryUsage = { sid, usage ->
+            sessions.recordUsage(sid, usage.providerName, usage.model, usage.inputTokens.toLong(), usage.outputTokens.toLong(),
+                usage.cachedInputTokens.toLong(), usage.cacheWriteTokens.toLong(), turnId = controls.flow(sid).value.turnId,
+                cacheReported = usage.cacheReported, cachePrices = usage.cachePrices)
+            sessions.addUsage(sid, usage.inputTokens.toLong(), usage.outputTokens.toLong(), usage.cachedInputTokens.toLong(), usage.cacheWriteTokens.toLong())
+            val price = chargeAuxiliary(sid, usage)
+            kotlin.coroutines.coroutineContext[TaskBudget]?.add(usage.inputTokens, usage.outputTokens, price)
+            controls.update(sid) { it.copy(usedRequests = it.usedRequests + 1) }
+        }
+    }
+
     /** Warns once per task as spend crosses the warning share of a limit. */
     private val spendWarned = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private suspend fun spendWarning(sid: String, prefs: com.androidharness.app.data.AppSettings) {
@@ -1685,6 +1724,7 @@ class RunManager(
                 sessions.recordUsage(sid, providerName, model, inputTokens.toLong(), outputTokens.toLong(),
                     cachedInputTokens.toLong(), cacheWriteTokens.toLong(), turnId = turnId,
                     cacheReported = cacheReported, cachePrices = cachePrices)
+                chargeAuxiliary(sid, event.usage)
             }
             if (event is SideEvent.ProviderChanged) controls.update(sid) { it.copy(usedProviderIds = it.usedProviderIds + event.config.id) }
         }.flowOn(Dispatchers.IO + fallback)
@@ -1781,6 +1821,7 @@ class RunManager(
                 sessions.recordUsage(sid, providerName, model, inputTokens.toLong(), outputTokens.toLong(),
                     cachedInputTokens.toLong(), cacheWriteTokens.toLong(), turnId = turnId,
                     cacheReported = cacheReported, cachePrices = cachePrices)
+                chargeAuxiliary(sid, event.usage)
             }
         }.flowOn(Dispatchers.IO)
     }
@@ -1907,6 +1948,8 @@ class RunManager(
         apiKey: String,
         maxContextTokens: Int,
     ): GoalVerdict = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        // A goal check is automated spending: past a spending limit it waits for the user instead.
+        spendingStop(sid)?.let { return@withContext GoalVerdict(GoalVerdict.Outcome.BLOCKED, it) }
         val history = sessions.messages(sid)
         val prompt = GoalJudge.prompt(goal.text, VerificationEvidence.collect(history), goal.checkCommand, goal.parts,
             keepImproving = goal.keepImproving && goal.turnsUsed < goal.turnLimit, focus = goal.improveFocus)
@@ -1935,7 +1978,9 @@ class RunManager(
                         sessions.recordUsage(sid, providerName, model, inputTokens.toLong(), outputTokens.toLong(),
                             cachedInputTokens.toLong(), cacheWriteTokens.toLong(), turnId = usageTurn,
                             cacheReported = cacheReported, cachePrices = cachePrices)
-                        controls.update(sid) { it.copy(usedTokens = it.usedTokens + inputTokens + outputTokens) }
+                        val price = chargeAuxiliary(sid, event.usage)
+                        controls.update(sid) { it.copy(usedTokens = it.usedTokens + inputTokens + outputTokens,
+                            usedCost = it.usedCost + (price ?: 0.0), usedRequests = it.usedRequests + 1) }
                     }
                     is SideEvent.Failed -> failure = event.message
                     is SideEvent.Finished -> if (reply.isBlank()) failure = event.reason ?: failure
