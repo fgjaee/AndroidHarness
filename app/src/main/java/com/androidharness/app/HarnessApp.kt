@@ -404,7 +404,13 @@ class AppContainer(val appContext: Context) {
                 },
         )
 
+    /** Sizes and cache-prefix stability of each model request; no message text. */
+    val requestAudit = com.androidharness.app.agent.RequestAudit(java.io.File(appContext.filesDir, com.androidharness.app.agent.RequestAudit.FILE_NAME))
+    /** Estimated spend per local day, for the daily spending limit. */
+    val spendLedger = com.androidharness.app.data.SpendLedger(java.io.File(appContext.filesDir, com.androidharness.app.data.SpendLedger.FILE_NAME))
+
     val engine: AgentEngine = AgentEngine(
+        requestAudit = requestAudit,
         providerFactory = { routedProvider() },
         registry = registry,
         checkpointer = checkpoints,
@@ -465,6 +471,7 @@ class AppContainer(val appContext: Context) {
         repoMap = repoMap,
         chatModels = chatModels,
         canRun = runtimePolicy::canRun,
+        spendLedger = spendLedger,
     )
     val githubRepositories = com.androidharness.app.github.GitHubWorkspaces(this)
     val automation = com.androidharness.app.automation.AutomationManager(this)

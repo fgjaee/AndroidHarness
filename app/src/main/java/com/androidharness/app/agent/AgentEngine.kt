@@ -277,6 +277,8 @@ class AgentEngine(
     private val markFileBlocksDeclined: suspend (String) -> Unit = {},
     /** Remembers the input window a server named when it rejected a provider|model request as too long. */
     private val learnContextLimit: suspend (String, Int) -> Unit = { _, _ -> },
+    /** Size and prefix-stability record of every main-loop request; never holds message text. */
+    private val requestAudit: RequestAudit? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -450,7 +452,8 @@ class AgentEngine(
             imageCapable, memoryOn, turnImages, listOfNotNull(scopedSearch, scopedFetch, scopedBrowser?.forImageInput { visionAvailable })) { working.toList() }
         val provider = providerFactory(config)
         // Stable per-session cache routing for providers that support it.
-        val requestOptions = options.copy(cacheKey = sessionId)
+        val requestOptions = options.copy(cacheKey = sessionId,
+            thinking = ExecutionProfiles.thinking(options.thinking, replySettings.executionProfile))
         var iterations = 0
         val deterministicFailures = java.util.concurrent.ConcurrentHashMap<String, String>()
         // Termination code of the most recent streamed request, and how many
@@ -493,7 +496,7 @@ class AgentEngine(
             // tool results and before the next request, so nothing in flight
             // is interrupted and the cached prefix stays unchanged.
             if (iterations > 1) takeSteering()
-            val shrunk = ContextHygiene.shrinkToolResults(working)
+            val shrunk = ContextHygiene.shrinkToolResults(working, ExecutionProfiles.policy(replySettings.executionProfile).hygiene)
             working.clear()
             working.addAll(shrunk)
 
@@ -504,7 +507,10 @@ class AgentEngine(
             val sandboxOff = !conversation.isChat && effectiveMode == PermissionMode.FULL_ACCESS
             val nextReplySettings = cavemanSettings()
             val nextMemoryQuery = recentMemoryQuery(working)
-            if (sandboxOff != promptSandboxOff || replySettings != nextReplySettings || nextMemoryQuery != memoryQuery || iterations > 1) {
+            // Rebuilt only when an input changes. Rebuilding every round re-read the
+            // repo map and memory ranking, which change after edits and first use,
+            // and a changed system prompt makes the whole request a cache miss.
+            if (sandboxOff != promptSandboxOff || replySettings != nextReplySettings || nextMemoryQuery != memoryQuery) {
                 memoryQuery = nextMemoryQuery
                 replySettings = nextReplySettings
                 promptSandboxOff = sandboxOff
@@ -526,6 +532,7 @@ class AgentEngine(
             var roundRegistry = round.registry
             var tools = round.tools
             var requestSystemPrompt = round.systemPrompt
+            var requestVolatile = round.volatile
             val bufferKey = round.bufferKey
             val textWrites = round.textWrites
             if (agentContextEnabled) {
@@ -533,8 +540,8 @@ class AgentEngine(
                     put("agent", runContext.agent); put("iteration", iterations)
                 }) else com.androidharness.app.config.HookResult()
                 earlyNotices.forEach { emit(AgentEvent.Notice(it)) }; earlyNotices.clear()
-                requestSystemPrompt += runContext.drainInstructions().let { if (it.isBlank()) "" else "\n\n$it" } +
-                    before.instructions.let { if (it.isBlank()) "" else "\n\n$it" }
+                requestVolatile = listOf(requestVolatile, runContext.drainInstructions(), before.instructions)
+                    .filter(String::isNotBlank).joinToString("\n\n")
             }
             runContext.stopRequested.get()?.let { reason ->
                 emit(AgentEvent.Notice("A plugin hook stopped the run: $reason"))
@@ -542,7 +549,7 @@ class AgentEngine(
                 break
             }
             // Auto-compact before the request grows past the context budget.
-            val estimate = estimateContext(working, requestSystemPrompt, tools, withBreakdown = true)
+            val estimate = estimateContext(working, requestSystemPrompt + requestVolatile, tools, withBreakdown = true)
             emit(AgentEvent.EstimatedContext(estimate))
             val autoCompactSetting = if (conversation.isChat) 0 else autoCompactTokens()
             val compactThreshold = budget.recovery.scaled(if (conversation.isChat) ChatContextPolicy.compactAt(budget.limit, requestOptions.maxOutputTokens)
@@ -735,7 +742,10 @@ class AgentEngine(
             suspend fun requestRound(allowRetries: Boolean) = StreamRetrier.run(
                 streamFor = {
                     publishSide()
-                    provider.streamChat(config, apiKey, requestSystemPrompt, working, tools, requestOptions)
+                    val (layoutSystem, layoutMessages) = PromptLayout.compose(requestSystemPrompt,
+                        working, PromptLayout.block(listOf(requestVolatile)))
+                    requestAudit?.record(sessionId, config, layoutSystem, layoutMessages, tools)
+                    provider.streamChat(config, apiKey, layoutSystem, layoutMessages, tools, requestOptions)
                 },
                 onAttemptStart = {
                     codeTracker.clear()
@@ -777,7 +787,8 @@ class AgentEngine(
                     visionAvailable = false
                     roundRegistry = settingsTools(runRegistry.without(setOf("view_chat_image", "zoom_chat_image")), replySettings)
                     tools = tools.filterNot { it.name in setOf("view_chat_image", "zoom_chat_image") }
-                    requestSystemPrompt += "\nImage input was rejected by the provider. You cannot inspect or zoom images in this turn; say so rather than claiming to see them.\n"
+                    requestVolatile = listOf(requestVolatile, "Image input was rejected by the provider. You cannot inspect or zoom images in this turn; say so rather than claiming to see them.")
+                        .filter(String::isNotBlank).joinToString("\n\n")
                 }
                 failure = requestRound(allowRetries = !managedFallback)
             }
@@ -962,11 +973,15 @@ class AgentEngine(
         val systemPrompt: String,
         val bufferKey: String,
         val textWrites: Boolean,
+        /** Per-round text sent at the request tail, see [PromptLayout]. */
+        val volatile: String = "",
     )
 
     /** The subagent and storage card switches in Settings remove their tools. */
     private fun settingsTools(registry: ToolRegistry, settings: com.androidharness.app.data.AppSettings): ToolRegistry = registry
         .let { if (settings.subagentsEnabled) it else it.without(SUBAGENT_TOOLS) }
+        .let { if (!ExecutionProfiles.policy(settings.executionProfile).liteTools) it
+            else it.filter { tool -> tool.name in ExecutionProfiles.LITE_TOOLS || tool.name.startsWith("mcp__") } }
         .let { if (settings.storageAccessCards) it else it.without(setOf(com.androidharness.app.tools.StorageAccessTool.NAME)) }
 
     private suspend fun roundRequest(
@@ -1007,13 +1022,16 @@ class AgentEngine(
         val imageInventory = if (conversation.isChat && visionAvailable)
             com.androidharness.app.tools.ChatImageInventory.promptSources(turnImages.sources(), imageStore::metadata) else ""
         var requestSystemPrompt = if (!agentContextEnabled) "" else if (conversation.isChat) systemPrompt + environment + imageInventory else com.androidharness.app.caveman.CavemanPolicy.apply(
-            systemPrompt + environment + TodoPrompt.format(
-                todoStore?.takeIf { !conversation.isChat && it.owner.value == sessionId }?.todos?.value.orEmpty(),
-                roundsWithoutTodoUpdate,
-            ).let { if (it.isBlank()) "" else "\n\n$it" },
+            systemPrompt + environment,
             installed = settings.cavemanInstalled,
             intensity = settings.cavemanIntensity,
             wenyan = settings.cavemanWenyan,
+        )
+        // The task list changes as work progresses; it goes to the request tail so
+        // the system prompt above stays cacheable (see PromptLayout).
+        val volatile = if (!agentContextEnabled || conversation.isChat) "" else TodoPrompt.format(
+            todoStore?.takeIf { it.owner.value == sessionId }?.todos?.value.orEmpty(),
+            roundsWithoutTodoUpdate,
         )
         // Servers that hold tool calls back get file contents as streamed reply text.
         val bufferKey = TextFileWrites.modelKey(config.id, config.model)
@@ -1022,7 +1040,7 @@ class AgentEngine(
             (bufferKey in settings.bufferedToolCallModels || TextFileWrites.buffersToolCalls(config.baseUrl)) &&
             tools.any { it.name == "write_file" }
         if (textWrites) requestSystemPrompt += TextFileWrites.prompt()
-        return RoundRequest(roundRegistry, tools, requestSystemPrompt, bufferKey, textWrites)
+        return RoundRequest(roundRegistry, tools, requestSystemPrompt, bufferKey, textWrites, volatile)
     }
 
     /** Where a research turn spends its time: one line per model round. */
@@ -2275,6 +2293,11 @@ class AgentEngine(
                     emitEvent(AgentEvent.SubagentPreview(parentCallId, text.takeLast(360).toString()))
                 }
             }
+            // Same tool-output hygiene as the main loop: without it a long subagent
+            // resent every full tool result on every request until the window filled.
+            ContextHygiene.shrinkToolResults(history, ExecutionProfiles.policy(caveman.executionProfile).hygiene).let {
+                history.clear(); history.addAll(it)
+            }
             val subTools = subagentTools(registry.filter { runConfig?.denies(it) != true && (runConfig == null || com.androidharness.app.config.ConfigToolPolicy.permission(runConfig.config, it, permissionMode) != "deny") }, ctx, actionTools)
             val liveSystem = system + (runConfig?.config?.prompt(runConfig.agent) ?: "") + runtimeEnvironment(workspace, sessionId,
                 if (actionTools) AgentMode.ACT else AgentMode.PLAN, permissionMode, subTools) +
@@ -2681,7 +2704,11 @@ class AgentEngine(
         } else null
 
         val appSettings = cavemanSettings()
+        val profilePolicy = ExecutionProfiles.policy(appSettings.executionProfile)
         val sb = StringBuilder()
+        if (profilePolicy.litePrompt) {
+            sb.append(LitePrompt.rules(HarnessEnvironmentPrompt.value(workspace.displayPath), appSettings.subagentsEnabled))
+        } else {
         sb.append(
             """
 You are AndroidHarness, an autonomous coding agent running inside an Android app.
@@ -2724,6 +2751,10 @@ ${if (appSettings.subagentsEnabled) "- For broad exploration whose raw output wo
         sb.append("- Never invent file contents you have not read.\n")
         sb.append("- Browser automation: when previewing or interacting with web projects via browser tools, start a local dev/http server using shell_background (e.g. python3 -m http.server 8000, npm run dev, or similar) and navigate to http://localhost:<port>.\n")
         sb.append("- Mobile UI formatting: responses are displayed on a phone touchscreen. Format text cleanly and compactly. Prefer readable paragraphs and concise lists. Apply the shared table and chart selection rules to Markdown as well as rich components. Keep rich cards, choices, steps, and details when useful; do not turn routine explanations or status reports into table rows. Avoid wide ASCII terminal boxes. When creating, editing, or serving HTML/web projects, host them on localhost via shell_background and include an explicit preview directive `::web-preview{target=\"http://localhost:<port>\"}` to offer the user a one-tap in-app web preview button.\n")
+        }
+        if (profilePolicy.litePrompt && fullAccess && !multiWorkspace && !workspace.isSaf && workspace !is com.androidharness.app.workspace.SshFs) {
+            sb.append("- FULL ACCESS MODE: file tools may use any device path and the shell has no denylist. Stay inside the task; be careful with /system, /data/system and /vendor.\n")
+        }
 
         if (mode == AgentMode.PLAN) {
             sb.append(
@@ -2739,8 +2770,12 @@ ${if (appSettings.subagentsEnabled) "- For broad exploration whose raw output wo
         val effectiveSkills = runConfig?.skills ?: selectedSkills
         val catalog = effectiveSkills.catalog()
         if (catalog.isNotBlank()) sb.append('\n').append(catalog).append('\n')
-        val guide = effectiveSkills.view(HarnessEnvironmentPrompt.SKILL).getOrNull()
-        sb.append(HarnessEnvironmentPrompt.skillGuide(guide?.content))
+        if (profilePolicy.litePrompt) {
+            sb.append("\nDevice and runtime guidance is in the ${HarnessEnvironmentPrompt.SKILL} skill; load it with skill_view only when a device, package or build question needs it.\n")
+        } else {
+            val guide = effectiveSkills.view(HarnessEnvironmentPrompt.SKILL).getOrNull()
+            sb.append(HarnessEnvironmentPrompt.skillGuide(guide?.content))
+        }
         agentsFile?.let {
             sb.append("\n# AGENTS.md (project instructions)\n").append(it).append('\n')
         }
@@ -2776,10 +2811,10 @@ ${if (appSettings.subagentsEnabled) "- For broad exploration whose raw output wo
                 .append(memoryTopics.joinToString(", ")).append('\n')
         }
         // An SSH tree walk costs several SFTP round trips per folder and file, which stalls every turn.
-        if (repoMapEnabled && workspace !is com.androidharness.app.workspace.SshFs &&
+        if (repoMapEnabled && profilePolicy.repoMapChars > 0 && workspace !is com.androidharness.app.workspace.SshFs &&
             (fullAccess || projectConfig?.permissions?.values?.none { it in setOf("ask", "deny") } != false)) {
             val map = try {
-                repoMap?.getMap(workspace, maxChars = 10_000)
+                repoMap?.getMap(workspace, maxChars = profilePolicy.repoMapChars)
             } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             if (!map.isNullOrBlank()) {
                 sb.append("\n# Repository Map (codebase index)\n").append(map).append('\n')

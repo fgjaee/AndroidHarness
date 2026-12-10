@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cost controls and usage audit. English only for now (translatable="false");
+  translating them into the 21 app languages is tracked in docs/DEV_CHECKLIST.md.
+-->
+<resources>
+    <string name="cost_controls_title" translatable="false">Cost and context</string>
+    <string name="cost_controls_intro" translatable="false">Controls how much each task may send to the model. Costs shown here are estimates from token counts and catalog prices, not a provider invoice.</string>
+    <string name="cost_profile_title" translatable="false">Execution profile</string>
+    <string name="cost_profile_economy" translatable="false">Economy (Lite Agent)</string>
+    <string name="cost_profile_economy_desc" translatable="false">Short instructions, core tools only, 32K context, reasoning capped at Low, 60 requests per task unless the task sets its own limit.</string>
+    <string name="cost_profile_balanced" translatable="false">Balanced (recommended)</string>
+    <string name="cost_profile_balanced_desc" translatable="false">Full tools, 128K context with automatic compaction, long tool output digested with errors kept. Full output stays on the device.</string>
+    <string name="cost_profile_performance" translatable="false">Performance</string>
+    <string name="cost_profile_performance_desc" translatable="false">The model\'s whole context window and larger tool output, for complex debugging. Costs the most.</string>
+    <string name="cost_budget_title" translatable="false">Context budget</string>
+    <string name="cost_budget_desc" translatable="false">Automatic uses the profile\'s budget. A budget never exceeds what the model or the Max context setting allows.</string>
+    <string name="cost_budget_auto" translatable="false">Auto</string>
+    <string name="cost_daily_limit" translatable="false">Daily spending limit (USD)</string>
+    <string name="cost_chat_limit" translatable="false">Per-chat spending limit (USD)</string>
+    <string name="cost_limit_hint" translatable="false">0 = no limit. A task that reaches a limit pauses; tapping Resume lets that one task continue.</string>
+    <string name="cost_limit_save" translatable="false">Save limits</string>
+    <string name="cost_limit_invalid" translatable="false">Enter a number of dollars, 0 or more.</string>
+    <string name="cost_today" translatable="false">Today (estimated): %1$s across %2$d requests, %3$s input and %4$s output tokens</string>
+    <string name="cost_audit_title" translatable="false">Request audit (this device)</string>
+    <string name="cost_audit_empty" translatable="false">No model requests recorded yet.</string>
+    <string name="cost_audit_summary" translatable="false">%1$d requests, about %2$s input tokens each. %3$s of the input repeated the previous request\'s start (cacheable). %4$d requests changed the system prompt or tools.</string>
+    <string name="cost_audit_note" translatable="false">Sizes only; no message text is recorded. Provider-reported cache hits are in the context panel and Stats.</string>
+    <string name="cost_audit_clear" translatable="false">Clear audit</string>
+</resources>

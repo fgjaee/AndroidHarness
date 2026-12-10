@@ -71,6 +71,8 @@ class RunManager(
     private val chatModels: com.androidharness.app.data.ChatModelRepository =
         com.androidharness.app.data.ChatModelRepository(settings, providers, sessions),
     private val canRun: suspend () -> Boolean = { true },
+    /** Estimated spend per day across chats; null in tests that do not track spending. */
+    private val spendLedger: com.androidharness.app.data.SpendLedger? = null,
 ) {
 
     val controls = TaskControlStore(java.io.File(context.filesDir, "task-controls"))
@@ -278,6 +280,8 @@ class RunManager(
                         model = event.model, totalInputTokens = event.inputTokens.toLong(), outputTokens = event.outputTokens.toLong(),
                         cachedTokens = event.cachedInputTokens.toLong(), cacheWriteTokens = event.cacheWriteTokens.toLong(),
                         providerKey = event.providerKey, atMillis = System.currentTimeMillis())
+                    spendLedger?.add(price, event.inputTokens, event.outputTokens)
+                    controls.update(run.sessionId) { it.copy(sessionCost = it.sessionCost + (price ?: 0.0)) }
                     kotlin.coroutines.coroutineContext[TaskBudget]?.let { budget ->
                         budget.add(event.inputTokens, event.outputTokens, price)
                         val usage = budget.usage()
@@ -515,10 +519,12 @@ class RunManager(
         val catalogContext = providers.catalogs.first()[runConfig.id]?.firstOrNull { it.id == runConfig.model }?.contextTokens
         // A gateway can serve a model with less than its own window; its rejection told us how much.
         val learnedContext = reasoningPrefs.learnedContextLimits[TextFileWrites.modelKey(runConfig.id, runConfig.model)]
-        val contextLimit = if (conversation.isChat) ChatContextPolicy.limit(maxContextTokens,
+        val modelContextLimit = if (conversation.isChat) ChatContextPolicy.limit(maxContextTokens,
             serverContext ?: ChatContextPolicy.modelLimit(catalogContext, learnedContext),
             com.androidharness.app.local.LocalModelCatalog.isLocal(runConfig.id))
             else ChatContextPolicy.codeLimit(maxContextTokens, serverContext, catalogContext, learnedContext)
+        // The execution profile's budget (or the user's explicit one) only ever lowers the window.
+        val contextLimit = ExecutionProfiles.contextLimit(modelContextLimit, reasoningPrefs.executionProfile, reasoningPrefs.contextBudgetTokens)
         val assignedWorkspace = workspace.forSession(sid)
         require(workspaceOverride == null || workspaceOverride.displayPath == assignedWorkspace.displayPath) {
             "This chat's workspace changed while preparing the request. Send the message again."
@@ -571,9 +577,25 @@ class RunManager(
             usedTokens = if (resume || subagentContinuation || goalContinuation) it.usedTokens else 0,
             usedCost = if (resume || subagentContinuation || goalContinuation) it.usedCost else 0.0,
             elapsedMs = if (resume || subagentContinuation || goalContinuation) it.elapsedMs else 0,
+            usedRequests = if (resume || subagentContinuation || goalContinuation) it.usedRequests else 0,
             autoContinueAttempts = if (resume) it.autoContinueAttempts else 0,
+            // Permission to pass a spending limit covers one task only.
+            budgetOverride = if (resume || subagentContinuation || goalContinuation) it.budgetOverride else false,
         ) }
-        val budget = TaskBudget(record.limits, record.usedTokens, record.usedCost, record.elapsedMs)
+        // An explicit per-task request limit counts the whole task; the profile's default
+        // counts this run only, so Resume after a request-limit pause continues.
+        val taskRequestLimit = ExecutionProfiles.taskRequests(record.limits.requests, reasoningPrefs.executionProfile)
+        val budget = TaskBudget(record.limits, record.usedTokens, record.usedCost, record.elapsedMs,
+            requests = if (record.limits.requests > 0) record.usedRequests else 0,
+            requestLimit = taskRequestLimit,
+            guard = {
+                val current = controls.flow(sid).value
+                when (val verdict = com.androidharness.app.data.SpendingLimits.check(spendLedger?.today()?.cost ?: 0.0,
+                    current.sessionCost, reasoningPrefs, current.budgetOverride)) {
+                    is com.androidharness.app.data.SpendingLimits.Verdict.Stop -> verdict.message
+                    else -> null
+                }
+            })
         synchronized(lock) {
             turnIds[sid] = turnId
             // Confirm everything means every action asks, so saved approvals stay out of those runs.
@@ -732,6 +754,9 @@ class RunManager(
                                 atMillis = System.currentTimeMillis(),
                             )
                             budget.add(event.inputTokens, event.outputTokens, price)
+                            spendLedger?.add(price, event.inputTokens, event.outputTokens)
+                            controls.update(sid) { it.copy(sessionCost = it.sessionCost + (price ?: 0.0), usedRequests = it.usedRequests + 1) }
+                            spendWarning(sid, reasoningPrefs)
                             if (record.limits.cost > 0 && price == null) {
                                 controls.update(sid) { it.copy(reason = "Cost unavailable for this model") }
                             }
@@ -1418,12 +1443,25 @@ class RunManager(
             }
         }
 
+    /** Warns once per task as spend crosses the warning share of a limit. */
+    private val spendWarned = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private suspend fun spendWarning(sid: String, prefs: com.androidharness.app.data.AppSettings) {
+        val current = controls.flow(sid).value
+        val verdict = com.androidharness.app.data.SpendingLimits.check(spendLedger?.today()?.cost ?: 0.0, current.sessionCost, prefs, current.budgetOverride)
+        if (verdict is com.androidharness.app.data.SpendingLimits.Verdict.Warn && spendWarned.add(sid + ":" + current.turnId)) {
+            sessions.addMessage(sid, ChatMessage(role = Role.SYSTEM, text = verdict.message), current.turnId)
+        }
+    }
+
     suspend fun resumeTask(sessionId: String, apiKey: String, automationRunId: String? = null, notifyOnFinish: Boolean = true) {
         check(!isRunning(sessionId)) { "Task is already running" }
         val saved = controls.flow(sessionId).value
         check(saved.resumable) { "No interrupted task to resume" }
         val config = saved.provider ?: error("Saved provider is unavailable")
         TaskBudget(saved.limits, saved.usedTokens, saved.usedCost, saved.elapsedMs).check()
+        // Tapping Resume on a task paused by the daily or chat spending limit is the user's
+        // explicit permission to continue this task past it. Automations never grant it.
+        if (automationRunId == null && SpendPause.isSpendingPause(saved.reason)) controls.update(sessionId) { it.copy(budgetOverride = true) }
         val fs = workspace.forSession(sessionId)
         require(fs.displayPath == saved.workspacePath) { "The original workspace has changed" }
         startRun(sessionId, "", emptyList(), config, apiKey, settings.settings.first().permissionMode,

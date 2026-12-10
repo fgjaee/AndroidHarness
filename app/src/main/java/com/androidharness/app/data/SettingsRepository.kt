@@ -65,6 +65,16 @@ data class AppSettings(
     val maxOutputTokens: Int = DEFAULT_MAX_OUTPUT,
     /** Tool-call iterations per run. 0 = unlimited. */
     val maxIterations: Int = DEFAULT_MAX_ITERATIONS,
+    /** How much context, reasoning and orchestration runs may spend; see ExecutionProfiles. */
+    val executionProfile: com.androidharness.app.agent.ExecutionProfile = com.androidharness.app.agent.ExecutionProfile.DEFAULT,
+    /** Context window budget in tokens; 0 is Automatic (the profile decides). Never raises the model's window. */
+    val contextBudgetTokens: Int = 0,
+    /** Estimated spend allowed per calendar day in US dollars across all chats; 0 is no limit. */
+    val dailySpendLimit: Double = 0.0,
+    /** Estimated spend allowed per chat in US dollars; 0 is no limit. */
+    val sessionSpendLimit: Double = 0.0,
+    /** Share of a spending limit, in percent, at which the chat shows a warning. */
+    val spendWarnPercent: Int = 80,
     /** Hold a wakelock while a run is active so runs survive screen-off. */
     val runInBackground: Boolean = true,
     val notificationsEnabled: Boolean = true,
@@ -376,6 +386,11 @@ class SettingsRepository(private val context: Context) {
         val RESUME_PROMPT = stringPreferencesKey("resume_prompt")
         val MAX_OUTPUT = intPreferencesKey("max_output_tokens")
         val MAX_ITERATIONS = intPreferencesKey("max_iterations")
+        val EXECUTION_PROFILE = stringPreferencesKey("execution_profile")
+        val CONTEXT_BUDGET = intPreferencesKey("context_budget_tokens")
+        val DAILY_SPEND_LIMIT = stringPreferencesKey("daily_spend_limit")
+        val SESSION_SPEND_LIMIT = stringPreferencesKey("session_spend_limit")
+        val SPEND_WARN_PERCENT = intPreferencesKey("spend_warn_percent")
         val RUN_IN_BACKGROUND = booleanPreferencesKey("run_in_background")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val KEEP_ALIVE = booleanPreferencesKey("keep_alive")
@@ -534,6 +549,11 @@ class SettingsRepository(private val context: Context) {
             resumePrompt = prefs[Keys.RESUME_PROMPT].orEmpty(),
             maxOutputTokens = prefs[Keys.MAX_OUTPUT] ?: AppSettings.DEFAULT_MAX_OUTPUT,
             maxIterations = prefs[Keys.MAX_ITERATIONS] ?: AppSettings.DEFAULT_MAX_ITERATIONS,
+            executionProfile = com.androidharness.app.agent.ExecutionProfile.parse(prefs[Keys.EXECUTION_PROFILE]),
+            contextBudgetTokens = SpendingLimits.cleanBudget(prefs[Keys.CONTEXT_BUDGET] ?: 0),
+            dailySpendLimit = SpendingLimits.parseDollars(prefs[Keys.DAILY_SPEND_LIMIT]),
+            sessionSpendLimit = SpendingLimits.parseDollars(prefs[Keys.SESSION_SPEND_LIMIT]),
+            spendWarnPercent = (prefs[Keys.SPEND_WARN_PERCENT] ?: 80).coerceIn(1, 100),
             runInBackground = prefs[Keys.RUN_IN_BACKGROUND] ?: true,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             keepAlive = prefs[Keys.KEEP_ALIVE] ?: true,
@@ -683,6 +703,11 @@ class SettingsRepository(private val context: Context) {
             p[Keys.RESUME_PROMPT] = s.resumePrompt
             p[Keys.MAX_OUTPUT] = s.maxOutputTokens
             p[Keys.MAX_ITERATIONS] = s.maxIterations
+            p[Keys.EXECUTION_PROFILE] = s.executionProfile.name
+            p[Keys.CONTEXT_BUDGET] = SpendingLimits.cleanBudget(s.contextBudgetTokens)
+            p[Keys.DAILY_SPEND_LIMIT] = SpendingLimits.formatDollars(s.dailySpendLimit)
+            p[Keys.SESSION_SPEND_LIMIT] = SpendingLimits.formatDollars(s.sessionSpendLimit)
+            p[Keys.SPEND_WARN_PERCENT] = s.spendWarnPercent.coerceIn(1, 100)
             p[Keys.RUN_IN_BACKGROUND] = s.runInBackground
             p[Keys.NOTIFICATIONS_ENABLED] = s.notificationsEnabled
             p[Keys.KEEP_ALIVE] = s.keepAlive
@@ -1262,6 +1287,28 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setMaxIterations(iterations: Int) {
         context.settingsStore.edit { it[Keys.MAX_ITERATIONS] = iterations }
+    }
+
+    suspend fun setExecutionProfile(profile: com.androidharness.app.agent.ExecutionProfile) {
+        context.settingsStore.edit { it[Keys.EXECUTION_PROFILE] = profile.name }
+    }
+
+    suspend fun setContextBudgetTokens(tokens: Int) {
+        context.settingsStore.edit { it[Keys.CONTEXT_BUDGET] = SpendingLimits.cleanBudget(tokens) }
+    }
+
+    suspend fun setDailySpendLimit(dollars: Double) {
+        require(dollars.isFinite() && dollars >= 0)
+        context.settingsStore.edit { it[Keys.DAILY_SPEND_LIMIT] = SpendingLimits.formatDollars(dollars) }
+    }
+
+    suspend fun setSessionSpendLimit(dollars: Double) {
+        require(dollars.isFinite() && dollars >= 0)
+        context.settingsStore.edit { it[Keys.SESSION_SPEND_LIMIT] = SpendingLimits.formatDollars(dollars) }
+    }
+
+    suspend fun setSpendWarnPercent(percent: Int) {
+        context.settingsStore.edit { it[Keys.SPEND_WARN_PERCENT] = percent.coerceIn(1, 100) }
     }
 
     suspend fun setRunInBackground(enabled: Boolean) {

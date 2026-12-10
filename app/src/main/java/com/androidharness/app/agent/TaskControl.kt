@@ -22,8 +22,10 @@ data class QueuedPrompt(
 )
 
 @Serializable
-data class TaskLimits(val tokens: Long = 0, val cost: Double = 0.0, val minutes: Long = 0) {
-    init { require(tokens >= 0 && cost.isFinite() && cost >= 0 && minutes in 0..525600) }
+data class TaskLimits(val tokens: Long = 0, val cost: Double = 0.0, val minutes: Long = 0,
+                      /** Model requests per task; 0 follows the execution profile's default. */
+                      val requests: Int = 0) {
+    init { require(tokens >= 0 && cost.isFinite() && cost >= 0 && minutes in 0..525600 && requests in 0..100_000) }
 }
 
 @Serializable
@@ -59,6 +61,14 @@ data class TaskRecord(
     val usedTokens: Long = 0,
     val usedCost: Double = 0.0,
     val elapsedMs: Long = 0,
+    val usedRequests: Int = 0,
+    /** Estimated spend of this chat across all its tasks; the chat spending limit reads it. */
+    val sessionCost: Double = 0.0,
+    /**
+     * The user explicitly let this task continue past the daily or chat spending
+     * limit. Set only from the user's own action and cleared when a new task starts.
+     */
+    val budgetOverride: Boolean = false,
     val autoContinue: Boolean = false,
     val autoContinueLimit: Int = 3,
     val autoContinueAttempts: Int = 0,
@@ -111,22 +121,32 @@ class TaskBudget(
     private var tokens: Long,
     private var cost: Double,
     private val priorMs: Long,
+    private var requests: Int = 0,
+    /** Effective request cap: the task's own, else the execution profile's; 0 is unlimited. */
+    private val requestLimit: Int = limits.requests,
+    /** Spending limits that span tasks (daily, per chat). A non-null reason pauses the task. */
+    private val guard: () -> String? = { null },
+    /** Last, so existing callers can still pass the clock as a trailing lambda. */
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<TaskBudget>
     private val started = clock()
+    /** One call per provider usage report, which is one per model request. */
     @Synchronized fun add(input: Int, output: Int, dollars: Double?) {
         tokens += input.toLong() + output
         cost += dollars ?: 0.0
+        requests++
     }
     @Synchronized fun usage(): Triple<Long, Double, Long> = Triple(tokens, cost, priorMs + clock() - started)
+    @Synchronized fun requests(): Int = requests
     @Synchronized fun check() {
         val u = usage()
         val reason = when {
             limits.tokens > 0 && u.first >= limits.tokens -> "Token limit reached"
             limits.cost > 0 && u.second >= limits.cost -> "Estimated cost limit reached"
             limits.minutes > 0 && u.third >= limits.minutes * 60000 -> "Time limit reached"
-            else -> null
+            requestLimit > 0 && requests >= requestLimit -> "Request limit reached ($requests model requests). Resume to continue, or raise the limit."
+            else -> guard()
         }
         if (reason != null) throw TaskPaused(reason)
     }

@@ -2078,6 +2078,8 @@ private fun AgentSection(
         onStallTimeout = { scope.launch { container.settings.setStreamStallTimeoutSeconds(it) } },
         onStreamFileWrites = { scope.launch { container.settings.setStreamFileWritesAsText(it) } },
     )
+    Spacer(Modifier.height(20.dp))
+    CostControlsSection(container, settings, scope)
     if (showAgentsDialog) {
         AgentsInstructionsDialog(container, onDismiss = { showAgentsDialog = false })
     }

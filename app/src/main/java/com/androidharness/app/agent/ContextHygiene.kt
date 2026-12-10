@@ -22,14 +22,29 @@ object ContextHygiene {
      */
     const val MAX_CONTEXT_IMAGES = 2
 
+    fun shrinkToolResults(history: List<ChatMessage>, policy: HygienePolicy): List<ChatMessage> =
+        shrinkToolResults(history, policy.recentFull, policy.staleMaxChars, policy.maxImages, policy.freshMaxChars, policy.staleBatch)
+
+    /**
+     * [freshMaxChars] digests every tool result above that size (0 = never), see
+     * [ToolOutputDigest]. [staleBatch] delays truncating results that just left
+     * the recent window until that many are waiting, so the cached prompt prefix
+     * changes once per batch instead of on every round (1 = the old behaviour).
+     */
     fun shrinkToolResults(
         history: List<ChatMessage>,
         recentFull: Int = RECENT_FULL_TOOLS,
         maxChars: Int = STALE_TOOL_CHARS,
         maxImages: Int = MAX_CONTEXT_IMAGES,
+        freshMaxChars: Int = 0,
+        staleBatch: Int = 1,
     ): List<ChatMessage> {
         val toolIndices = history.indices.filter { history[it].role == Role.TOOL }
-        val keepFull = toolIndices.takeLast(recentFull).toSet()
+        val pending = toolIndices.dropLast(recentFull).filter { history[it].text.length > maxChars }
+        // Below the batch size the old results ride along unchanged; the messages
+        // already truncated in an earlier batch are short and are not counted.
+        val keepFull = if (staleBatch > 1 && pending.size < staleBatch) toolIndices.toSet()
+            else toolIndices.takeLast(recentFull).toSet()
         // Every image in the latest tool batch must reach the very next model
         // request. The normal image budget applies to older context only.
         val latestAssistant = history.indexOfLast { it.role == Role.ASSISTANT && it.toolCallId == null }
@@ -69,8 +84,10 @@ object ContextHygiene {
         }.asReversed()
 
         return withEvictedImages.mapIndexed { i, m ->
-            if (m.role != Role.TOOL || i in keepFull || m.text.length <= maxChars) m
-            else m.copy(text = truncate(m.text, maxChars, m.toolCallId))
+            if (m.role != Role.TOOL) m
+            else if (i !in keepFull && m.text.length > maxChars) m.copy(text = truncate(m.text, maxChars, m.toolCallId))
+            else if (freshMaxChars > 0 && m.text.length > freshMaxChars) m.copy(text = ToolOutputDigest.digest(m.text, freshMaxChars, m.toolCallId))
+            else m
         }
     }
 
@@ -125,12 +142,12 @@ object ContextHygiene {
      * Model-facing slice: last compaction summary plus everything after it,
      * with stale tool dumps truncated. The UI still sees the full transcript.
      */
-    fun forModel(history: List<ChatMessage>): List<ChatMessage> {
+    fun forModel(history: List<ChatMessage>, policy: HygienePolicy = HygienePolicy.LEGACY): List<ChatMessage> {
         val lastSummary = history.indexOfLast {
             it.role == Role.SYSTEM && it.text.startsWith(AgentEngine.COMPACTION_PREFIX)
         }
         val sliced = if (lastSummary >= 0) history.subList(lastSummary, history.size) else history
-        return shrinkToolResults(sliced).map(Steering::forModel)
+        return shrinkToolResults(sliced, policy).map(Steering::forModel)
     }
 
     private fun truncate(text: String, maxChars: Int, toolCallId: String?): String {
@@ -138,5 +155,28 @@ object ContextHygiene {
         val marker = "\n[truncated ${text.length - maxChars} chars of tool output.$recovery]\n"
         val keep = ((maxChars - marker.length) / 2).coerceAtLeast(64)
         return text.take(keep) + marker + text.takeLast(keep)
+    }
+}
+
+/**
+ * How [ContextHygiene] trims tool results in the model-facing copy. The stored
+ * transcript always keeps the full text.
+ */
+data class HygienePolicy(
+    /** Newest tool results kept whole (up to [freshMaxChars]). */
+    val recentFull: Int = ContextHygiene.RECENT_FULL_TOOLS,
+    /** Every tool result larger than this is digested; 0 never digests. */
+    val freshMaxChars: Int = 0,
+    /** Older results larger than this keep only their head and tail. */
+    val staleMaxChars: Int = ContextHygiene.STALE_TOOL_CHARS,
+    /** Older results are truncated in batches of this many; 1 truncates each one as it ages. */
+    val staleBatch: Int = 1,
+    val maxImages: Int = ContextHygiene.MAX_CONTEXT_IMAGES,
+) {
+    init { require(recentFull >= 0 && freshMaxChars >= 0 && staleMaxChars >= 256 && staleBatch >= 1 && maxImages >= 0) }
+
+    companion object {
+        /** The behaviour before execution profiles existed, kept for comparison and tests. */
+        val LEGACY = HygienePolicy()
     }
 }
