@@ -378,22 +378,37 @@ class AppContainer(val appContext: Context) {
     val mcp = com.androidharness.app.tools.mcp.McpManager(appContext, linuxEnv, keys, codeGraph, configuration)
     val github = com.androidharness.app.github.GitHubAuth(BuildConfig.GITHUB_CLIENT_ID,
         keys::githubCredential, keys::putGitHubCredential, { refreshGitHubAuth() })
+    /** An enabled provider with [target]'s model in its catalog, or null. */
+    private suspend fun resolveTarget(target: com.androidharness.app.llm.FallbackTarget): com.androidharness.app.llm.ProviderConfig? =
+        providers.providers.first().firstOrNull { it.id == target.providerId && it.enabled }
+            ?.takeIf { provider -> com.androidharness.app.llm.ProviderModelSearch.models(provider, providers.catalog(target.providerId)).any { it.id == target.model } }
+            ?.copy(model = target.model)
+
+    /** The stored key for [config]; blank when the provider changed or has none. */
+    private suspend fun keyForConfig(config: com.androidharness.app.llm.ProviderConfig): String =
+        if (config.id == com.androidharness.app.llm.HarnessProvider.ID) providers.harnessApiKey()
+        else {
+            val live = providers.providers.first().firstOrNull { it.id == config.id }
+            if (live == null || live.baseUrl != config.baseUrl || live.type != config.type) ""
+            else config.effectiveApiKey(providers.apiKey(config.id))
+        }
+
+    /** The user's opt-in summary model, resolved fresh for each compaction. */
+    private suspend fun substepLookup(): com.androidharness.app.agent.SubstepRouting.Lookup {
+        val s = settings.settings.first()
+        if (!s.substepRouting || s.substepModel.isBlank()) return com.androidharness.app.agent.SubstepRouting.Lookup(false, "", null)
+        val config = resolveTarget(com.androidharness.app.llm.FallbackTarget(s.substepProviderId, s.substepModel))
+        val key = config?.let { keyForConfig(it) }.orEmpty()
+        val route = if (config == null || key.isBlank()) null
+            else com.androidharness.app.agent.SubstepRouting.Route(config, key, ProviderFactory.create(config))
+        return com.androidharness.app.agent.SubstepRouting.Lookup(true, s.substepModel, route)
+    }
+
     fun routedProvider(): com.androidharness.app.llm.LlmProvider =
         com.androidharness.app.llm.FallbackProvider(
                 factory = ProviderFactory::create,
-                resolve = { target ->
-                    providers.providers.first().firstOrNull { it.id == target.providerId && it.enabled }
-                        ?.takeIf { provider -> com.androidharness.app.llm.ProviderModelSearch.models(provider, providers.catalog(target.providerId)).any { it.id == target.model } }
-                        ?.copy(model = target.model)
-                },
-                keyFor = { config ->
-                    if (config.id == com.androidharness.app.llm.HarnessProvider.ID) providers.harnessApiKey()
-                    else {
-                        val live = providers.providers.first().firstOrNull { it.id == config.id }
-                        if (live == null || live.baseUrl != config.baseUrl || live.type != config.type) ""
-                        else config.effectiveApiKey(providers.apiKey(config.id))
-                    }
-                },
+                resolve = { target -> resolveTarget(target) },
+                keyFor = { config -> keyForConfig(config) },
                 destination = { config ->
                     if (config.id == com.androidharness.app.llm.HarnessProvider.ID)
                         com.androidharness.app.llm.HarnessProvider.pool[config.model]?.baseUrl ?: config.baseUrl
@@ -411,6 +426,7 @@ class AppContainer(val appContext: Context) {
 
     val engine: AgentEngine = AgentEngine(
         requestAudit = requestAudit,
+        substepRoute = { substepLookup() },
         providerFactory = { routedProvider() },
         registry = registry,
         checkpointer = checkpoints,

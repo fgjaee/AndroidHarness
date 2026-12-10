@@ -37,4 +37,9 @@
     <string name="stats_conversation_line" translatable="false">%1$s tokens · %2$s req · %3$s%% cached</string>
     <string name="stats_by_task" translatable="false">By task</string>
     <string name="stats_task_line" translatable="false">%1$s tokens · %2$s req · %3$s/req · %4$s%% cached</string>
+    <string name="cost_substep_title" translatable="false">Summary model (optional)</string>
+    <string name="cost_substep_desc" translatable="false">Summarize long chats during compaction with a cheaper model you choose. Off by default.</string>
+    <string name="cost_substep_model" translatable="false">Model ID</string>
+    <string name="cost_substep_save" translatable="false">Use this model for summaries</string>
+    <string name="cost_substep_note" translatable="false">Used only for compaction summaries. If the model is unavailable, has no key, fails, or costs more than the chat\'s model, the chat\'s own model summarizes and the chat says so.</string>
 </resources>

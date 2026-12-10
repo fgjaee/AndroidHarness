@@ -279,6 +279,8 @@ class AgentEngine(
     private val learnContextLimit: suspend (String, Int) -> Unit = { _, _ -> },
     /** Size and prefix-stability record of every main-loop request; never holds message text. */
     private val requestAudit: RequestAudit? = null,
+    /** Opt-in cheaper model for compaction summaries; null or disabled keeps the run's model. */
+    private val substepRoute: (suspend () -> SubstepRouting.Lookup)? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -2498,7 +2500,8 @@ class AgentEngine(
         }
         emit(AgentEvent.Compacting("Summarizing earlier messages…"))
         return try {
-            val summary = HistoryCompactor.summarize(provider, config, apiKey, older, maxContextTokens, sessionId,
+            suspend fun summarizeWith(p: LlmProvider, cfg0: ProviderConfig, key: String, window: Int) =
+                HistoryCompactor.summarize(p, cfg0, key, older, window, sessionId,
                 stallTimeoutMs = stallSettingMs(),
                 progress = { emit(AgentEvent.Compacting(it)) },
                 event = { event, cfg -> when (event) {
@@ -2509,6 +2512,29 @@ class AgentEngine(
                         providerKey = com.androidharness.app.llm.ModelsDev.providerKeyFor(cfg.baseUrl)))
                     else -> Unit
                 } })
+            val lookup = runCatching { substepRoute?.invoke() }.getOrNull()
+            val route = lookup?.route
+            fun blended(c: ProviderConfig) = com.androidharness.app.llm.ModelPrices.costFor(c.model,
+                com.androidharness.app.llm.ModelsDev.providerKeyFor(c.baseUrl)).let { SubstepRouting.blendedPrice(it.input, it.output) }
+            val decision = SubstepRouting.decide(lookup?.enabled == true, lookup?.chosenModel.orEmpty(), config, route?.config,
+                blended(config), route?.config?.let(::blended))
+            val summary = if (decision is SubstepRouting.Decision.Use && route != null) {
+                emit(AgentEvent.Compacting(decision.note))
+                try {
+                    // The user's summary model is called directly, outside this chat's fallback chain.
+                    kotlinx.coroutines.withContext(com.androidharness.app.llm.FallbackRun(null) { null }) {
+                        summarizeWith(route.provider, route.config, route.apiKey, minOf(maxContextTokens, SubstepRouting.MAX_ROUTED_CONTEXT))
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (e: TaskPaused) { throw e }
+                catch (e: Exception) {
+                    emit(AgentEvent.Notice("Summary model ${route.config.model} failed (${e.message?.take(120)}); summarizing with ${config.model}."))
+                    summarizeWith(provider, config, apiKey, maxContextTokens)
+                }
+            } else {
+                (decision as? SubstepRouting.Decision.Main)?.note?.let { emit(AgentEvent.Notice(it)) }
+                summarizeWith(provider, config, apiKey, maxContextTokens)
+            }
             emit(AgentEvent.Compacted(summary, keepCount))
             listOf(ContextHygiene.summaryMessage(summary)) + working.takeLast(keepCount)
         } catch (e: CancellationException) { throw e }

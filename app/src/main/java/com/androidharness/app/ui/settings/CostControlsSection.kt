@@ -14,10 +14,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +108,8 @@ internal fun CostControlsSection(container: AppContainer, settings: AppSettings,
                 else scope.launch { container.settings.setDailySpendLimit(d); container.settings.setSessionSpendLimit(c) }
             }) { Text(stringResource(R.string.cost_limit_save)) }
 
+            SubstepRoutingSettings(container, settings, scope)
+
             val today = container.spendLedger.today()
             Text(stringResource(R.string.cost_today, "$" + "%.4f".format(java.util.Locale.ROOT, today.cost), today.requests,
                 formatTokenCount(today.inputTokens), formatTokenCount(today.outputTokens)), style = MaterialTheme.typography.bodyMedium)
@@ -123,6 +127,47 @@ internal fun CostControlsSection(container: AppContainer, settings: AppSettings,
             Text(stringResource(R.string.cost_audit_note), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (entries.isNotEmpty()) TextButton(onClick = { container.requestAudit.clear() }) { Text(stringResource(R.string.cost_audit_clear)) }
+        }
+    }
+}
+
+/** Opt-in cheaper model for compaction summaries. Off by default; never chosen automatically. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SubstepRoutingSettings(container: AppContainer, settings: AppSettings, scope: CoroutineScope) {
+    val providers by container.providers.providers.collectAsState(initial = emptyList())
+    val enabledProviders = providers.filter { it.enabled }
+    var providerId by rememberSaveable(settings.substepProviderId) { mutableStateOf(settings.substepProviderId) }
+    var model by rememberSaveable(settings.substepModel) { mutableStateOf(settings.substepModel) }
+    var on by rememberSaveable(settings.substepRouting) { mutableStateOf(settings.substepRouting) }
+    LaunchedEffect(enabledProviders.map { it.id }) {
+        if (providerId.isBlank()) enabledProviders.firstOrNull()?.let { providerId = it.id }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.cost_substep_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.cost_substep_desc), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = on, onCheckedChange = { checked ->
+                on = checked
+                if (!checked) scope.launch { container.settings.setSubstepRouting(false, providerId, model) }
+            })
+        }
+        if (on) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (provider in enabledProviders) {
+                    FilterChip(selected = providerId == provider.id, label = { Text(provider.name) }, onClick = { providerId = provider.id })
+                }
+            }
+            OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(stringResource(R.string.cost_substep_model)) })
+            TextButton(enabled = providerId.isNotBlank() && model.isNotBlank(), onClick = {
+                scope.launch { container.settings.setSubstepRouting(true, providerId, model) }
+            }) { Text(stringResource(R.string.cost_substep_save)) }
+            Text(stringResource(R.string.cost_substep_note), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

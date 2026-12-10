@@ -75,6 +75,10 @@ data class AppSettings(
     val sessionSpendLimit: Double = 0.0,
     /** Share of a spending limit, in percent, at which the chat shows a warning. */
     val spendWarnPercent: Int = 80,
+    /** Opt-in: summarize compactions with this cheaper model instead of the run's model. */
+    val substepRouting: Boolean = false,
+    val substepProviderId: String = "",
+    val substepModel: String = "",
     /** Hold a wakelock while a run is active so runs survive screen-off. */
     val runInBackground: Boolean = true,
     val notificationsEnabled: Boolean = true,
@@ -391,6 +395,9 @@ class SettingsRepository(private val context: Context) {
         val DAILY_SPEND_LIMIT = stringPreferencesKey("daily_spend_limit")
         val SESSION_SPEND_LIMIT = stringPreferencesKey("session_spend_limit")
         val SPEND_WARN_PERCENT = intPreferencesKey("spend_warn_percent")
+        val SUBSTEP_ROUTING = booleanPreferencesKey("substep_routing")
+        val SUBSTEP_PROVIDER = stringPreferencesKey("substep_provider")
+        val SUBSTEP_MODEL = stringPreferencesKey("substep_model")
         val RUN_IN_BACKGROUND = booleanPreferencesKey("run_in_background")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val KEEP_ALIVE = booleanPreferencesKey("keep_alive")
@@ -554,6 +561,9 @@ class SettingsRepository(private val context: Context) {
             dailySpendLimit = SpendingLimits.parseDollars(prefs[Keys.DAILY_SPEND_LIMIT]),
             sessionSpendLimit = SpendingLimits.parseDollars(prefs[Keys.SESSION_SPEND_LIMIT]),
             spendWarnPercent = (prefs[Keys.SPEND_WARN_PERCENT] ?: 80).coerceIn(1, 100),
+            substepRouting = prefs[Keys.SUBSTEP_ROUTING] ?: false,
+            substepProviderId = prefs[Keys.SUBSTEP_PROVIDER] ?: "",
+            substepModel = prefs[Keys.SUBSTEP_MODEL] ?: "",
             runInBackground = prefs[Keys.RUN_IN_BACKGROUND] ?: true,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             keepAlive = prefs[Keys.KEEP_ALIVE] ?: true,
@@ -708,6 +718,9 @@ class SettingsRepository(private val context: Context) {
             p[Keys.DAILY_SPEND_LIMIT] = SpendingLimits.formatDollars(s.dailySpendLimit)
             p[Keys.SESSION_SPEND_LIMIT] = SpendingLimits.formatDollars(s.sessionSpendLimit)
             p[Keys.SPEND_WARN_PERCENT] = s.spendWarnPercent.coerceIn(1, 100)
+            p[Keys.SUBSTEP_ROUTING] = s.substepRouting
+            p[Keys.SUBSTEP_PROVIDER] = s.substepProviderId
+            p[Keys.SUBSTEP_MODEL] = s.substepModel
             p[Keys.RUN_IN_BACKGROUND] = s.runInBackground
             p[Keys.NOTIFICATIONS_ENABLED] = s.notificationsEnabled
             p[Keys.KEEP_ALIVE] = s.keepAlive
@@ -1305,6 +1318,16 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSessionSpendLimit(dollars: Double) {
         require(dollars.isFinite() && dollars >= 0)
         context.settingsStore.edit { it[Keys.SESSION_SPEND_LIMIT] = SpendingLimits.formatDollars(dollars) }
+    }
+
+    /** Turning routing on requires a provider and model; blank values turn it off. */
+    suspend fun setSubstepRouting(enabled: Boolean, providerId: String, model: String) {
+        context.settingsStore.edit {
+            val ok = enabled && providerId.isNotBlank() && model.isNotBlank()
+            it[Keys.SUBSTEP_ROUTING] = ok
+            it[Keys.SUBSTEP_PROVIDER] = providerId.trim()
+            it[Keys.SUBSTEP_MODEL] = model.trim()
+        }
     }
 
     suspend fun setSpendWarnPercent(percent: Int) {
