@@ -37,6 +37,8 @@ graphify-out/
 docs/*
 !docs/configuration/
 !docs/harness.schema.json
+!docs/DEV_CHECKLIST.md
+!docs/benchmarks/
 screenshots/
 mock-server.js
 README.full.md
