@@ -38,10 +38,15 @@ Find out why the phone is slow, full, hot, draining battery, offline, or why an 
 | Overview | `all` |
 
 - Pass `access="shizuku"` to `shell` when Shizuku or wireless ADB is connected (check `env_status`): most `dumpsys` data needs it. Use `access="root"` only when the user has enabled root for this app. Never try to work around a missing permission.
-- The script prints a short summary and the path of a full report under `.harness/diagnostics/reports/`. Read only the sections you need: `grep -n '=====' <report>`, then `read_file` with offset and limit.
+- The script prints a short summary, the path of a full report under `.harness/diagnostics/reports/`, and a `.json` copy of the summary (schema 1: `findings`, `unavailable`, `sections` with exit codes, `device`, `privilege`). Read the JSON first, then only the report sections you need: `grep -n '=====' <report>`, then `read_file` with offset and limit.
+- For a before/after check, keep the JSON path from the first run and compare its `findings` with the second run's.
 - If the summary lists sections as unavailable, say what extra access would unlock them; do not guess their contents.
 
+## Playbooks
+Step-by-step templates for common problems, each with what to measure, how to read it and which fixes are safe: `templates/storage-full.md`, `battery-drain.md`, `app-crash.md`, `apk-install-failure.md`, `slow-device.md`, `network.md`. Load one with `skill_view(name="android-diagnostics", file_path="templates/<file>")`. The user can start one directly with `/troubleshoot <problem>`.
+
 ## 3. Report
+Use `templates/report.md`: Answer, Device and access, Measured, Inferred, Not checked, Recommended actions, Verification, Files.
 - Lead with the answer, then the evidence: numbers from the report (sizes in MB/GB, percentages, counts, package names).
 - Separate what was measured from what is inferred.
 - Name the report file so the user can open it.

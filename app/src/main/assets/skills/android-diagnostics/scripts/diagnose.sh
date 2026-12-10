@@ -8,6 +8,10 @@
 #
 # The full raw output goes to a report file; stdout gets a short summary with
 # the report path, so the agent reads only the parts it needs (grep/read_file).
+# A machine-readable copy of the summary (schema 1) is written next to it as
+# <report>.json: topic, package, device, privilege, findings, unavailable
+# sections and every section's exit code. Comparing two of them gives a
+# before/after check for a fix.
 # Commands that need Shizuku/ADB shell or root report "unavailable" instead of
 # failing the run. Run it with shell access="shizuku" for system-wide data.
 
@@ -19,8 +23,10 @@ BASE="${HARNESS_DIAG_DIR:-.harness/diagnostics/reports}"
 mkdir -p "$BASE" 2>/dev/null || BASE="${TMPDIR:-/data/local/tmp}"
 STAMP=$(date +%Y%m%d-%H%M%S 2>/dev/null || echo now)
 REPORT="$BASE/$TOPIC-$STAMP.txt"
+JSON="${REPORT%.txt}.json"
 SUMMARY=""
 UNAVAILABLE=""
+SECTIONS=""
 
 note() { SUMMARY="$SUMMARY
 - $*"; }
@@ -37,6 +43,8 @@ run() {
   if have timeout; then timeout "$secs" sh -c "$*" >>"$REPORT" 2>&1; rc=$?
   else sh -c "$*" >>"$REPORT" 2>&1; rc=$?; fi
   echo "[exit $rc]" >>"$REPORT"
+  SECTIONS="$SECTIONS
+$rc	$name"
   return $rc
 }
 section_body() { # the named section's output, without the echoed command or exit line
@@ -181,8 +189,41 @@ case "$TOPIC" in
   *) echo "Unknown topic: $TOPIC"; echo "Topics: $TOPICS"; exit 2 ;;
 esac
 
+# JSON string: escape backslash and quote, turn tabs into spaces, drop other control characters.
+jstr() { printf '"%s"' "$(printf '%s' "$1" | tr '\t' ' ' | tr -d '\000-\010\013-\037' | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ' | sed 's/ *$//')"; }
+jlist() { # newline-separated items (each optionally starting with "- ") to a JSON array of strings
+  first=1; printf '['
+  printf '%s\n' "$1" | while IFS= read -r line; do
+    line=${line#- }; [ -z "$line" ] && continue
+    [ $first -eq 1 ] || printf ','; first=0; jstr "$line"
+  done
+  printf ']'
+}
+write_json() {
+  case "$uid" in 0) priv=root;; 2000) priv=shell;; *) priv=app;; esac
+  {
+    printf '{"schema":1,"topic":%s,"package":%s,' "$(jstr "$TOPIC")" "$(jstr "$PKG")"
+    printf '"generated":%s,"uid":%s,"privilege":"%s",' "$(jstr "$(date 2>/dev/null)")" "$(jstr "$uid")" "$priv"
+    printf '"device":{"manufacturer":%s,"model":%s,"android":%s,"sdk":%s},' \
+      "$(jstr "$(getprop ro.product.manufacturer 2>/dev/null)")" "$(jstr "$(getprop ro.product.model 2>/dev/null)")" \
+      "$(jstr "$(getprop ro.build.version.release 2>/dev/null)")" "$(jstr "$(getprop ro.build.version.sdk 2>/dev/null)")"
+    printf '"findings":%s,' "$(jlist "$SUMMARY")"
+    printf '"unavailable":%s,' "$(jlist "$(printf '%s' "$UNAVAILABLE" | tr ' ' '\n')")"
+    printf '"sections":['
+    first=1
+    printf '%s\n' "$SECTIONS" | while IFS='	' read -r rc name; do
+      [ -z "$name" ] && continue
+      [ $first -eq 1 ] || printf ','; first=0
+      printf '{"name":%s,"exit":%s}' "$(jstr "$name")" "$rc"
+    done
+    printf '],"report":%s}\n' "$(jstr "$REPORT")"
+  } >"$JSON" 2>/dev/null || JSON=""
+}
+write_json
+
 echo "Diagnostics: $TOPIC"
 echo "Report: $REPORT ($(wc -c <"$REPORT" 2>/dev/null) bytes; read sections with grep -n '=====' and read_file offset/limit)"
+[ -n "$JSON" ] && echo "Structured: $JSON (schema 1: findings, unavailable, section exit codes)"
 echo "Findings:$SUMMARY"
 [ -n "$UNAVAILABLE" ] && echo "Unavailable at this privilege level:$UNAVAILABLE (retry with shell access=\"shizuku\" or root if the user allows)"
 exit 0
