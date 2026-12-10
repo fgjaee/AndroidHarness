@@ -145,6 +145,7 @@ class EnvStatusTool(
         return ToolResult(
             true,
             buildString {
+                router.deviceAccess?.let { append(com.androidharness.app.data.env.BackendCapabilities.summary(it.capabilities())).append("\n\n") }
                 accessReport?.let { append(it).append("\n\n") }
                 append("Shizuku: ").append(szText).append('\n')
                 append("Linux environment: ").append(envText).append('\n')

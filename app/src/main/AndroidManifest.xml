@@ -43,6 +43,8 @@
         <intent><action android:name="android.intent.action.SET_ALARM" /></intent>
         <intent><action android:name="android.intent.action.SET_TIMER" /></intent>
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- Lets the Environment dashboard say whether the separate Termux app is installed. -->
+        <package android:name="com.termux" />
         <package android:name="com.hamondev.shevery" />
         <package android:name="com.rosan.dhizuku" />
         <package android:name="me.weishu.kernelsu" />

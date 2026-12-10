@@ -353,6 +353,23 @@ class DeviceAccessManager(
             }
         }
 
+    /** Live state of every execution backend, for the Environment dashboard and env_status. Reads only. */
+    fun capabilities(): List<BackendCapability> {
+        val rootState = root.state.value
+        val termux = runCatching { context.packageManager.getPackageInfo("com.termux", 0); true }.getOrDefault(false)
+        return BackendCapabilities.build(BackendInputs(
+            env = linuxEnv.state.value, externalTermuxInstalled = termux,
+            shizuku = shizuku.state.value, service = shizuku.serviceState.value,
+            privilegedUid = if (shizuku.wirelessTransportActive) shizuku.liveUid ?: szUid.value else szUid.value ?: shizuku.liveUid,
+            wirelessPaired = shizuku.wirelessPaired, wirelessConnected = shizuku.wirelessConnected,
+            wirelessActive = shizuku.wirelessTransportActive,
+            rootReady = rootState.status == RootStatus.READY && root.service != null,
+            rootStatusLabel = rootState.status.label, rootDenied = rootState.status == RootStatus.DENIED,
+            rootUnavailable = rootState.status == RootStatus.UNAVAILABLE, rootProvider = rootState.provider?.label,
+            paused = stopped.value,
+        ))
+    }
+
     internal fun recordOwnerExecution() { last.value = "Dhizuku" }
 
     suspend fun checkConnections(): String {

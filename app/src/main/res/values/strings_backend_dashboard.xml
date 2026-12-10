@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backend_dashboard_title" translatable="false">What the agent can run</string>
+    <string name="backend_dashboard_intro" translatable="false">Each way AndroidHarness can run commands on this phone, its live state, and what it unlocks. Nothing here asks for new access.</string>
+    <string name="backend_dashboard_check" translatable="false">Check again</string>
+</resources>
