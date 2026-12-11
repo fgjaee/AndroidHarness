@@ -12,6 +12,7 @@ on:
     branches:
       - main
       - claude/pensive-cray-vvbmlf
+      - feature/google-drive
     paths:
       - "app/**"
       - ".github/workflows/nightly.yml"

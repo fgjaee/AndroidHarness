@@ -68,7 +68,8 @@ object ExecutionProfiles {
         "request_storage_access",
         "git_status", "git_diff", "git_log", "git_commit",
         "todo_write", "ask_user", "read_tool_output",
-        "web_search", "web_fetch", "skill_view", "skills_list",
+        "web_search", "web_fetch", "skill_view",
+        "drive_status", "drive_list", "drive_upload", "drive_verify", "skills_list",
     )
 
     /** Request caps per run when a task sets none: a stop for runaway loops, not a work limit. Resume continues. */

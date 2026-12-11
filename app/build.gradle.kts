@@ -231,6 +231,7 @@ dependencies {
     implementation(libs.room.ktx)
     implementation(libs.datastore.preferences)
     implementation(libs.work.runtime.ktx)
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation(libs.documentfile)
     // Custom Tabs for the MCP OAuth authorize screen.
     implementation(libs.browser)
