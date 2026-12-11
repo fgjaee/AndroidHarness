@@ -78,27 +78,41 @@ jobs:
           name: unit-test-report
           path: app/build/reports/tests/testDebugUnitTest
 
-      # Optional: sign with the same debug key as the APK already installed on
-      # the phone, so it updates in place and keeps app data. Store the existing
-      # signing-keys/debug.keystore as a base64 repository secret named
-      # DEBUG_KEYSTORE_BASE64 (standard debug keystore: alias androiddebugkey,
-      # passwords "android"). Without the secret the runner's own debug key is
-      # used, and installing over an existing copy fails with a signature
-      # mismatch. This step never generates a key.
-      - name: Restore stable debug keystore (optional)
+      # Permanent fork signing identity. Fail closed rather than publish
+      # an APK that cannot update the existing installation or use its OAuth client.
+      - name: Restore and validate permanent signing key
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
+          umask 077
           if [ -z "${DEBUG_KEYSTORE_BASE64:-}" ]; then
-            echo "DEBUG_KEYSTORE_BASE64 is not set: this APK is signed with the runner's debug key."
-            exit 0
+            echo "::error::DEBUG_KEYSTORE_BASE64 is required for this fork."
+            exit 1
           fi
           mkdir -p signing-keys
-          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > signing-keys/debug.keystore
-          echo "Restored signing-keys/debug.keystore from the repository secret."
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > signing-keys/debug.keystore
+          CERT_SHA256=$(keytool -exportcert -keystore signing-keys/debug.keystore -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          EXPECTED=17d365e6c1c3df329bb03591119f327c8840705cc4630b981892776e0058f098
+          if [ "$CERT_SHA256" != "$EXPECTED" ]; then
+            echo "::error::Signing certificate mismatch. Restore the original AndroidHarness key."
+            exit 1
+          fi
+          echo "Verified permanent AndroidHarness signing certificate."
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK signing certificate
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -n "$APKSIGNER"
+          CERTS=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)
+          printf '%s\n' "$CERTS"
+          ACTUAL=$(printf '%s\n' "$CERTS" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]')
+          test "$ACTUAL" = "17d365e6c1c3df329bb03591119f327c8840705cc4630b981892776e0058f098"
+          echo "APK signing identity verified."
 
       - name: Stamp APK with date + commit
         id: apk
