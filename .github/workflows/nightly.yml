@@ -110,7 +110,7 @@ jobs:
           test -n "$APKSIGNER"
           CERTS=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)
           printf '%s\n' "$CERTS"
-          ACTUAL=$(printf '%s\n' "$CERTS" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]')
+          ACTUAL=$(printf '%s\n' "$CERTS" | sed -nE 's/^.*[Ss]igner[^:]*:.*certificate SHA-256 digest: ([[:xdigit:]]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)
           test "$ACTUAL" = "17d365e6c1c3df329bb03591119f327c8840705cc4630b981892776e0058f098"
           echo "APK signing identity verified."
 
