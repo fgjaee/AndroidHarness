@@ -50,6 +50,56 @@ class HistoryCompactorTest {
         assertEquals(listOf(2_048), budgets)
     }
 
+    @Test fun `length failure retries once with larger budget and discards partial text`() = runBlocking {
+        val budgets = mutableListOf<Int>()
+        val prompts = mutableListOf<String>()
+        val inputs = mutableListOf<String>()
+        var usageEvents = 0
+        val p = object : LlmProvider {
+            override fun streamChat(config: ProviderConfig, apiKey: String, systemPrompt: String,
+                messages: List<ChatMessage>, tools: List<ToolSchema>, options: RequestOptions): Flow<StreamEvent> {
+                budgets += options.maxOutputTokens
+                prompts += systemPrompt
+                inputs += messages.single().text
+                assertTrue(tools.isEmpty())
+                return if (budgets.size == 1)
+                    flowOf(StreamEvent.TextDelta("partial"), StreamEvent.Usage(12, 4), StreamEvent.Done("length"))
+                else flowOf(StreamEvent.TextDelta("Keep goal"), StreamEvent.Usage(12, 3), StreamEvent.Done("stop"))
+            }
+        }
+        val result = HistoryCompactor.summarize(p, config, "key",
+            listOf(ChatMessage(role = Role.USER, text = "goal ".repeat(500))), 128_000, "sid",
+            event = { e, _ -> if (e is StreamEvent.Usage) usageEvents++ })
+        assertEquals("Keep goal", result)
+        assertEquals(listOf(4_096, 8_192), budgets)
+        assertEquals(inputs.first(), inputs.last())
+        assertTrue(prompts.first() != prompts.last())
+        assertEquals(2, usageEvents)
+    }
+
+    @Test fun `oversized summary retries and retains only complete replacement`() = runBlocking {
+        var calls = 0
+        val result = compact(provider {
+            if (calls++ == 0) flowOf(StreamEvent.TextDelta("x".repeat(20_000)), StreamEvent.Done("stop"))
+            else flowOf(StreamEvent.TextDelta("Keep goal"), StreamEvent.Done("stop"))
+        }, listOf(ChatMessage(role = Role.USER, text = "goal")))
+        assertEquals("Keep goal", result)
+        assertEquals(2, calls)
+    }
+
+    @Test fun `capacity retry is bounded and content filtering is not retried`() = runBlocking {
+        val h = listOf(ChatMessage(role = Role.USER, text = "goal"))
+        for ((reason, expectedCalls) in listOf("length" to 2, "content_filter" to 1)) {
+            var calls = 0
+            val result = runCatching { compact(provider {
+                calls++
+                flowOf(StreamEvent.TextDelta("partial"), StreamEvent.Done(reason))
+            }, h) }
+            assertTrue(result.isFailure)
+            assertEquals(expectedCalls, calls)
+        }
+    }
+
     @Test fun `chunking never drops oversized text or arguments`() {
         val transcript = HistoryCompactor.transcriptChunks(history, 99).toList()
         assertTrue(transcript.all { it.length <= 99 })

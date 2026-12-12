@@ -1,6 +1,11 @@
 # AndroidHarness fork — development handoff
 
-Last updated: 2026-12-10. Read this first, then `docs/DEV_CHECKLIST.md`.
+Last updated: 2026-12-12. Read this first, then `docs/DEV_CHECKLIST.md`.
+
+## Context compaction recovery — 2026-12-12, ChatGPT
+
+Target branch: feature/google-drive (base aec369d). Owner reported GLM-5.3/OpenCode Go incomplete summary (length) and earlier DeepSeek oversized summary pausing active Code tasks. Actual cause in HistoryCompactor: one 4,096-token maximum summary request, hard rejection of length/oversize, no capacity retry. Added one automatic per-chunk capacity retry with shorter requested text, up to 8,192 output tokens, and conservative context headroom reserved before chunking. Buffer remains bounded; terminal/usage events still consumed. Partial summaries are discarded, successful earlier chunks retained within the run, original history remains intact if recovery fails. Filtering, transport errors, task budget and cancellation are not swallowed. Added focused regression cases for length, oversize, budget, usage and filtering. Full Android build/device behavior pending CI and installation. Existing permanent APK signing workflow unchanged. No change to model or agent permissions.
+
 
 ## Repository and branches
 
