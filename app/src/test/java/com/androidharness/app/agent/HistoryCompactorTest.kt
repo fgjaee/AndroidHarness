@@ -146,6 +146,23 @@ class HistoryCompactorTest {
         assertFalse(snapshot.contains("\uFFFD"))
     }
 
+    @Test fun `Code recovery checkpoint carries earlier summary evidence across another compaction`() {
+        val h = listOf(
+            ContextHygiene.summaryMessage("Previously verified artifact /workspace/preview.apk"),
+            ChatMessage(role = Role.USER, text = "Continue the existing build"),
+            ChatMessage(role = Role.ASSISTANT, toolCalls = listOf(ToolCallData("next", "shell", "{\"command\":\"ls\"}"))),
+            ChatMessage(role = Role.TOOL, toolCallId = "next", toolName = "shell", text = "release input missing"))
+        val first = TaskContextRecovery.snapshot(h, 4096)
+        val second = TaskContextRecovery.snapshot(listOf(ContextHygiene.summaryMessage(first),
+            ChatMessage(role = Role.TOOL, toolCallId = "check", toolName = "shell", text = "input now present")), 4096)
+        assertTrue(first.contains("/workspace/preview.apk"))
+        assertTrue(first.contains("release input missing"))
+        assertTrue(second.contains("input now present"))
+        assertTrue(second.contains("Earlier summary excerpt:"))
+        assertTrue(second.length <= 4096)
+        assertEquals("Keep existing pins", TaskContextRecovery.instructions("Keep existing pins", "", 8000))
+    }
+
     @Test fun `chunking never drops oversized text or arguments`() {
         val transcript = HistoryCompactor.transcriptChunks(history, 99).toList()
         assertTrue(transcript.all { it.length <= 99 })
