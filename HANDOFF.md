@@ -1,6 +1,10 @@
 # AndroidHarness fork — development handoff
 
-Last updated: 2026-12-12. Read this first, then `docs/DEV_CHECKLIST.md`.
+Last updated: 2026-12-14. Read this first, then `docs/DEV_CHECKLIST.md`.
+
+## Active Code task recovery — 2026-12-14, ChatGPT
+
+Branch: `feature/google-drive`, base `e08da9e`. Owner observed DeepSeek Flash pause after both oversized-summary attempts, and DeepSeek V4 Pro lose the build objective after compaction. The previous capacity retry still threw after two failures, and the in-run request depended on model-generated history after the original prompt was compacted. Automatic Code compaction now falls back to a bounded, explicitly incomplete extractive checkpoint on repeated summary capacity failures or non-reducing merge rounds; never accepts partial provider output. Latest exchanges remain in context and original DB messages are retained by the existing compaction transaction. RunManager includes the durable active user request alongside existing pins, bounded for the context budget, with later user instructions taking precedence. No provider switch, fabricated tool outcome, permission change, or automatic retry of side effects. Filtering, transport, cancellation and task budgets retain their failure semantics. Manual compaction and normal Chat keep existing behavior. Added focused regression cases. Android compilation and device verification pending; no release build or signing change authorized. Verify with a long Code build, a forced oversized summary, repeated compactions and Resume; check the original objective survives and full history is readable. This does not guarantee recovery when the model cannot fit even the minimum context or when an unrelated provider/build failure occurs.
 
 ## Context compaction recovery — 2026-12-12, ChatGPT
 

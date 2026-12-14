@@ -740,7 +740,8 @@ class RunManager(
                     pluginsApproved = projectToolsApproved,
                     resolveSubagentModel = modelResolver::resolve,
                     repoMapEnabled = repoMapOn,
-                    pinnedInstructions = record.pins,
+                    pinnedInstructions = if (conversation.isChat) record.pins else
+                        TaskContextRecovery.instructions(record.pins, record.initialPrompt, contextLimit),
                     subagentRuns = subagents,
                     steering = steeringInbox(sid, turnId),
                     durableEvent = { event ->

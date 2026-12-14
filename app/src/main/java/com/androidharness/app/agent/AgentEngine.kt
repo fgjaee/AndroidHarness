@@ -2525,6 +2525,7 @@ class AgentEngine(
             suspend fun summarizeWith(p: LlmProvider, cfg0: ProviderConfig, key: String, window: Int) =
                 HistoryCompactor.summarize(p, cfg0, key, older, window, sessionId,
                 stallTimeoutMs = stallSettingMs(),
+                allowExtractiveFallback = !chat,
                 progress = { emit(AgentEvent.Compacting(it)) },
                 event = { event, cfg -> when (event) {
                     is StreamEvent.ProviderChanged -> emit(AgentEvent.ProviderChanged(event.config, event.reason, event.persistSelection))

@@ -100,6 +100,52 @@ class HistoryCompactorTest {
         }
     }
 
+    @Test fun `Code fallback survives two oversized or length limited summaries`() = runBlocking {
+        val h = listOf(ChatMessage(role = Role.USER, text = "Build locally; never publish"),
+            ChatMessage(role = Role.ASSISTANT, toolCalls = listOf(ToolCallData("a", "shell", "{\"command\":\"ls\"}"))),
+            ChatMessage(role = Role.TOOL, toolCallId = "a", toolName = "shell", text = "artifact /workspace/result.apk"))
+        for (reason in listOf("length", "stop")) {
+            var calls = 0
+            val result = HistoryCompactor.summarize(provider {
+                calls++
+                flowOf(StreamEvent.TextDelta("x".repeat(20_000)), StreamEvent.Done(reason))
+            }, config, "key", h, 32_000, "sid", allowExtractiveFallback = true)
+            assertEquals(2, calls)
+            assertTrue(result.contains("Build locally; never publish"))
+            assertTrue(result.contains("/workspace/result.apk"))
+            assertTrue(result.contains("id=a"))
+            assertTrue(result.contains("Local recovery checkpoint"))
+            assertFalse(result.contains("x".repeat(100)))
+        }
+    }
+
+    @Test fun `Code fallback does not hide filtering or transport failures`() = runBlocking {
+        for (events in listOf(listOf(StreamEvent.TextDelta("partial"), StreamEvent.Done("content_filter")),
+            listOf(StreamEvent.Failure("denied", 422)))) {
+            assertTrue(runCatching {
+                HistoryCompactor.summarize(provider { events.asFlow() }, config, "key",
+                    history.take(1).map { it.copy(text = "goal") }, 32_000, "sid", allowExtractiveFallback = true)
+            }.isFailure)
+        }
+    }
+
+    @Test fun `recovery checkpoint and original user request remain bounded`() {
+        val prompt = "Build locally; " + "😀".repeat(10_000) + "; never publish"
+        val instructions = TaskContextRecovery.instructions("Keep key", prompt, 8_000)
+        assertTrue(instructions.contains("Keep key"))
+        assertTrue(instructions.contains("Build locally;"))
+        assertTrue(instructions.contains("; never publish"))
+        assertTrue(instructions.contains("Later user instructions take precedence"))
+        assertTrue(instructions.length < 4_500)
+        val h = listOf(ChatMessage(role = Role.USER, text = prompt),
+            ChatMessage(role = Role.TOOL, toolCallId = "a", toolName = "shell", text = "start " + "😀".repeat(20_000) + " end"))
+        val snapshot = TaskContextRecovery.snapshot(h, 1024)
+        assertTrue(snapshot.length <= 1024)
+        assertTrue(snapshot.contains("id=a"))
+        assertTrue(snapshot.contains("end"))
+        assertFalse(snapshot.contains("\uFFFD"))
+    }
+
     @Test fun `chunking never drops oversized text or arguments`() {
         val transcript = HistoryCompactor.transcriptChunks(history, 99).toList()
         assertTrue(transcript.all { it.length <= 99 })

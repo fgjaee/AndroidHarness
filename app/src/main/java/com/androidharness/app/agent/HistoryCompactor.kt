@@ -38,6 +38,7 @@ internal object HistoryCompactor {
         progress: suspend (String) -> Unit = {},
         event: suspend (StreamEvent, ProviderConfig) -> Unit = { _, _ -> },
         stallTimeoutMs: Long = StreamRetrier.DEFAULT_STALL_TIMEOUT_MS,
+        allowExtractiveFallback: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
         val outputTokens = minOf(MAX_SUMMARY_TOKENS, maxContextTokens / 8)
         val retryTokens = minOf(MAX_RETRY_SUMMARY_TOKENS, maxContextTokens / 4)
@@ -118,26 +119,35 @@ internal object HistoryCompactor {
                 try {
                     requestAttempt(input, part, merging, retry = true)
                 } catch (again: SummaryCapacityException) {
-                    throw IllegalStateException("${again.message} Automatic shorter-summary retry also failed. History was kept; retry /compact or choose another model.", again)
+                    throw SummaryCapacityException("${again.message} Automatic shorter-summary retry also failed. History was kept; retry /compact or choose another model.")
                 }
             }
         }
-        var summaries = mutableListOf<String>()
-        transcriptChunks(history, limit).forEachIndexed { i, chunk -> summaries += request(chunk, i + 1, false) }
-        check(summaries.isNotEmpty()) { "There is no conversation to summarize." }
-        var rounds = 0
-        while (summaries.size > 1) {
-            check(rounds++ < 8) { "The summaries could not be reduced. Choose another model and retry /compact." }
-            val previousSize = summaries.sumOf { it.length }
-            val next = mutableListOf<String>()
-            chunks(summaries.asSequence().flatMap { sequenceOf("\n--- Summary ---\n", it) }, limit)
-                .forEachIndexed { i, chunk -> next += request(chunk, i + 1, true) }
-            check(next.size < summaries.size || next.sumOf { it.length } < previousSize) {
-                "The model did not shorten the summaries. Choose another model and retry /compact."
+        try {
+            var summaries = mutableListOf<String>()
+            transcriptChunks(history, limit).forEachIndexed { i, chunk -> summaries += request(chunk, i + 1, false) }
+            check(summaries.isNotEmpty()) { "There is no conversation to summarize." }
+            var rounds = 0
+            while (summaries.size > 1) {
+                if (rounds++ >= 8) throw SummaryCapacityException("The summaries could not be reduced. Choose another model and retry /compact.")
+                val previousSize = summaries.sumOf { it.length }
+                val next = mutableListOf<String>()
+                chunks(summaries.asSequence().flatMap { sequenceOf("\n--- Summary ---\n", it) }, limit)
+                    .forEachIndexed { i, chunk -> next += request(chunk, i + 1, true) }
+                if (next.size >= summaries.size && next.sumOf { it.length } >= previousSize) {
+                    throw SummaryCapacityException("The model did not shorten the summaries. Choose another model and retry /compact.")
+                }
+                summaries = next
             }
-            summaries = next
+            summaries.single()
+        } catch (capacity: SummaryCapacityException) {
+            if (!allowExtractiveFallback) throw capacity
+            // Never use truncated provider output as a valid summary. This fallback
+            // only handles capacity, not transport errors, filtering, budget or cancellation.
+            coroutineContext[TaskBudget]?.check()
+            progress("Summary exceeded capacity · recovering from saved task evidence")
+            TaskContextRecovery.snapshot(history, maxSummaryChars)
         }
-        summaries.single()
     }
 
     internal fun transcriptChunks(history: List<ChatMessage>, limit: Int): Sequence<String> = chunks(sequence {
