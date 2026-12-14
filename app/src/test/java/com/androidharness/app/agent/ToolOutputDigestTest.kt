@@ -52,6 +52,16 @@ class ToolOutputDigestTest {
         assertSame(a, ToolOutputDigest.digest(a, 100, "id"))
     }
 
+    @Test fun `pressure can tighten a previous digest without losing the output pointer`() {
+        val raw = (1..3000).joinToString("\n") { "compiler output line $it" } + "\nBUILD FAILED"
+        val first = ToolOutputDigest.digest(raw, 6000, "call-7")
+        val tight = ToolOutputDigest.fit(first, 800, "call-7")
+        assertTrue(tight.length <= 800)
+        assertTrue(tight.contains("read_tool_output"))
+        assertTrue(tight.contains("call-7"))
+        assertTrue(tight.contains("BUILD FAILED"))
+    }
+
     @Test fun `collapse keeps pairs verbatim`() {
         assertEquals(listOf("a", "a", "b"), ToolOutputDigest.collapseRepeats(listOf("a", "a", "b")))
         assertFalse(ToolOutputDigest.collapseRepeats(listOf("a", "a", "a", "b")).contains("a\na"))

@@ -86,7 +86,7 @@ object ContextHygiene {
         return withEvictedImages.mapIndexed { i, m ->
             if (m.role != Role.TOOL) m
             else if (i !in keepFull && m.text.length > maxChars) m.copy(text = truncate(m.text, maxChars, m.toolCallId))
-            else if (freshMaxChars > 0 && m.text.length > freshMaxChars) m.copy(text = ToolOutputDigest.digest(m.text, freshMaxChars, m.toolCallId))
+            else if (freshMaxChars > 0 && m.text.length > freshMaxChars) m.copy(text = ToolOutputDigest.fit(m.text, freshMaxChars, m.toolCallId))
             else m
         }
     }

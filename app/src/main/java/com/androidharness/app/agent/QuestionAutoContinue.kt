@@ -45,14 +45,24 @@ object QuestionAutoContinue {
 
     private fun clean(text: String) = marker.replace(text, " ").trim().ifEmpty { text.trim() }
 
-    /** The answer for an unanswered question, or null when there is nothing to recommend. */
-    fun answer(request: QuestionRequest): String? =
-        request.recommended.mapNotNull(request.options::getOrNull).takeIf { it.isNotEmpty() }?.joinToString("; ")
+    // A timeout is not evidence that a human uploaded a file, supplied a
+    // credential or granted access. Leave these questions open.
+    private val userPrerequisite = Regex(
+        """(?i)\b(?:(?:you|i|(?:the )?user)\s+(?:will|must|need(?:s)? to|have to|has to|should|can)\s+(?:upload|provide|supply|attach|drop|move|copy|grant|enter|send|select|import|sign in|log in)|(?:i'll|you'll)\s+(?:upload|provide|supply|attach|drop|move|copy|grant|enter|send|import)|(?:wait\s+(?:for|until)|(?:once|after|when)\s+(?:you|the user|i)\s+(?:upload|provide|attach|drop|move|copy|grant|send|import))|(?:upload|provide|attach|drop|move|copy|grant|import)\b[^.\n]{0,60}\b(?:manually|yourself)|(?:ask|request)\s+(?:me|the user)\s+to\s+(?:upload|provide|attach|drop|move|grant|import))\b"""
+    )
+
+    /** The answer for an unanswered question, or null if a human prerequisite remains. */
+    fun answer(request: QuestionRequest): String? {
+        val choices = request.recommended.mapNotNull(request.options::getOrNull)
+        if (choices.isEmpty() || choices.any(userPrerequisite::containsMatchIn)) return null
+        if (userPrerequisite.containsMatchIn(request.question)) return null
+        return choices.joinToString("; ")
+    }
 
     /** The wording the model gets back, so it knows no person made this choice. */
     fun toolResult(answer: String): String =
         "The user did not answer within 5 minutes, so the app continued with the option you recommended: $answer. " +
-            "This was not the user's own choice. Carry on with it, say in your next message that you did, and be ready to change course."
+            "This was not the user's own choice and does not establish that any prerequisite was supplied. Verify required files and permissions before continuing; say the app chose the option and be ready to change course."
 
     /**
      * Runs the countdown for one open question. [enabled] is the setting, [open] stays true

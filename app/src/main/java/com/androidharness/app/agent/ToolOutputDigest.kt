@@ -86,6 +86,25 @@ object ToolOutputDigest {
         }
     }
 
+    /**
+     * Unlike digest's stable, idempotent normal path, pressure relief may need
+     * to reduce a previously digested result to a smaller budget. Keep its
+     * real call ID and error excerpts rather than inventing original line numbers.
+     */
+    fun fit(text: String, maxChars: Int, toolCallId: String?): String {
+        if (maxChars <= 0 || text.length <= maxChars) return text
+        val current = digest(text, maxChars, toolCallId)
+        if (current.length <= maxChars) return current
+        val pointer = "$MARKER_START context pressure; earlier digest excerpt.${recoveryHint(toolCallId)}]\n"
+        if (pointer.length >= maxChars) return TaskContextRecovery.excerpt(pointer, maxChars)
+        val room = maxChars - pointer.length
+        val important = current.lineSequence().filter { IMPORTANT.containsMatchIn(it) }
+            .take(6).map { TaskContextRecovery.excerpt(it, 180) }.joinToString("\n")
+        val errors = if (important.isBlank()) "" else
+            TaskContextRecovery.excerpt(important, room / 3) + "\n"
+        return pointer + errors + TaskContextRecovery.excerpt(current, room - errors.length)
+    }
+
     private fun recoveryHint(toolCallId: String?): String = toolCallId?.let {
         " Full output kept on device: read_tool_output tool_call_id=${kotlinx.serialization.json.JsonPrimitive(it)} with offset/limit."
     }.orEmpty()

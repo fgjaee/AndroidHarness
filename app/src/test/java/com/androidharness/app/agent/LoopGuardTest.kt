@@ -28,6 +28,22 @@ class LoopGuardTest {
         assertNull(LoopGuard.check(state, "shell", sig))
     }
 
+    @Test fun `reordered JSON is the same operation`() {
+        val a = com.androidharness.app.core.ToolCallData("a", "shell", "{\"z\":2,\"a\":{\"b\":1,\"a\":0}}")
+        val b = com.androidharness.app.core.ToolCallData("b", "shell", "{\"a\":{\"a\":0,\"b\":1},\"z\":2}")
+        assertTrue(LoopGuard.signature(a) == LoopGuard.signature(b))
+    }
+
+    @Test fun `blocked calls pause only after repeated lack of progress`() {
+        val state = HashMap<String, String>()
+        repeat(LoopGuard.MAX_BLOCKED_WITHOUT_PROGRESS - 1) { LoopGuard.recordBlocked(state) }
+        assertTrue(!LoopGuard.shouldPause(state))
+        LoopGuard.recordBlocked(state)
+        assertTrue(LoopGuard.shouldPause(state))
+        LoopGuard.record(state, "read_file", "new", "done", ToolResult(true, "new evidence"))
+        assertTrue(!LoopGuard.shouldPause(state))
+    }
+
     @Test fun `polling tools are exempt`() {
         val state = HashMap<String, String>()
         repeat(10) { LoopGuard.record(state, "subagent_wait", sig, "c$it", ToolResult(true, "still running")) }

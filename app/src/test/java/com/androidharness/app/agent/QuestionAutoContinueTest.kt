@@ -50,6 +50,14 @@ class QuestionAutoContinueTest {
             QuestionRequest("c", "Next?", listOf("Tests", "Docs", "Lint"), multiSelect = true, recommended = listOf(0, 2))))
     }
 
+    @Test fun aTimeoutCannotSupplyAnInputFile() {
+        for (option in listOf("You will drop the game APKM into the workspace", "I'll upload the file", "Wait for the user", "Copy the file manually")) {
+            assertNull(QuestionAutoContinue.answer(QuestionRequest("c", "Next?", listOf(option), recommended = listOf(0))))
+        }
+        assertNull(QuestionAutoContinue.answer(QuestionRequest("c", "You need to upload the missing APKM first", listOf("Continue"), recommended = listOf(0))))
+        assertEquals("Inspect the workspace", QuestionAutoContinue.answer(QuestionRequest("c", "Next?", listOf("Inspect the workspace"), recommended = listOf(0))))
+    }
+
     @Test fun theModelIsToldNoPersonMadeTheChoice() {
         val text = QuestionAutoContinue.toolResult("Docs")
         assertTrue(text.contains("Docs"))

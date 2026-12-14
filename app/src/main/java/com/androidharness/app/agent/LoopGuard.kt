@@ -1,6 +1,11 @@
 package com.androidharness.app.agent
 
 import com.androidharness.app.tools.ToolResult
+import com.androidharness.app.core.ToolCallData
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Stops a run from paying for the same action over and over.
@@ -16,6 +21,7 @@ import com.androidharness.app.tools.ToolResult
  */
 internal object LoopGuard {
     const val MAX_IDENTICAL = 3
+    const val MAX_BLOCKED_WITHOUT_PROGRESS = 6
 
     /** Waiting and polling legitimately repeat with the same answer. */
     val EXEMPT = setOf("ask_user", "subagent_wait", "subagent_status", "bg_list", "browser_wait_for", "browser_screenshot")
@@ -25,13 +31,31 @@ internal object LoopGuard {
 
     fun isState(key: String): Boolean = key.startsWith(PREFIX) || key == BLOCKS
 
+    /** Object property ordering and insignificant JSON whitespace are not progress. */
+    fun signature(call: ToolCallData): String {
+        fun canonical(value: JsonElement): JsonElement = when (value) {
+            is JsonObject -> JsonObject(value.toSortedMap().mapValues { canonical(it.value) })
+            is JsonArray -> JsonArray(value.map(::canonical))
+            else -> value
+        }
+        val args = runCatching { canonical(Json.parseToJsonElement(call.argumentsJson)).toString() }
+            .getOrDefault(call.argumentsJson.trim())
+        return "${call.name}:${call.workspaceId.orEmpty()}:$args"
+    }
+
+    fun recordBlocked(state: MutableMap<String, String>): Int = synchronized(state) {
+        ((state[BLOCKS]?.toIntOrNull() ?: 0) + 1).also { state[BLOCKS] = it.toString() }
+    }
+
+    fun shouldPause(state: MutableMap<String, String>): Boolean =
+        (state[BLOCKS]?.toIntOrNull() ?: 0) >= MAX_BLOCKED_WITHOUT_PROGRESS
+
     /** The note to return instead of running [signature] again, or null to run it. */
     fun check(state: MutableMap<String, String>, toolName: String, signature: String): String? {
         if (toolName in EXEMPT) return null
         val entry = state[PREFIX + signature]?.let(::parse) ?: return null
         if (entry.count < MAX_IDENTICAL) return null
-        val blocks = (state[BLOCKS]?.toIntOrNull() ?: 0) + 1
-        state[BLOCKS] = blocks.toString()
+        val blocks = recordBlocked(state)
         val base = "Loop guard: this exact $toolName call already ran ${entry.count} times in this task and returned the same result " +
             "each time (latest: tool_call_id=${entry.lastCallId}). Running it again will not change anything. " +
             "Use that result (read_tool_output can page through it), change the arguments, or take a different approach."
@@ -47,6 +71,11 @@ internal object LoopGuard {
         val previous = state[key]?.let(::parse)
         val count = if (previous != null && previous.resultDigest == digest) previous.count + 1 else 1
         state[key] = "$count|$digest|$callId"
+        // A genuinely changed result or successful first execution is evidence
+        // that the task is not simply spinning on blocked calls.
+        if ((previous != null && previous.resultDigest != digest) || (previous == null && result.ok)) {
+            synchronized(state) { state.remove(BLOCKS) }
+        }
     }
 
     private data class Entry(val count: Int, val resultDigest: String, val lastCallId: String)

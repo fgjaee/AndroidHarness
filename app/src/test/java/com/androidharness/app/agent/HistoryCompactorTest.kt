@@ -163,6 +163,14 @@ class HistoryCompactorTest {
         assertEquals("Keep existing pins", TaskContextRecovery.instructions("Keep existing pins", "", 8000))
     }
 
+    @Test fun `rapid repeat pressure rolls over locally but normal long tasks summarize`() {
+        val summary = ContextHygiene.summaryMessage("old state")
+        val tool = ChatMessage(role = Role.TOOL, toolCallId = "a", toolName = "shell", text = "output")
+        assertTrue(TaskContextRecovery.shouldRollover(listOf(summary, tool)))
+        assertFalse(TaskContextRecovery.shouldRollover(List(5) { tool } + summary + List(5) { tool }))
+        assertFalse(TaskContextRecovery.shouldRollover(listOf(tool)))
+    }
+
     @Test fun `chunking never drops oversized text or arguments`() {
         val transcript = HistoryCompactor.transcriptChunks(history, 99).toList()
         assertTrue(transcript.all { it.length <= 99 })

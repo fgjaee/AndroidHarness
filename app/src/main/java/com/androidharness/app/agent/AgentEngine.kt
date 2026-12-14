@@ -344,6 +344,7 @@ class AgentEngine(
         pluginsApproved: Boolean = false,
         /** Live per-chat override or app default, re-read between model requests. */
         autoCompactTokens: suspend () -> Int = { 0 },
+        taskProgress: () -> String = { "" },
     ): Flow<AgentEvent> = channelFlow {
         val loadedConfig = if (conversation.isChat) com.androidharness.app.config.HarnessConfig()
             else projectConfiguration ?: configuration(workspace)
@@ -540,6 +541,8 @@ class AgentEngine(
             var tools = round.tools
             var requestSystemPrompt = round.systemPrompt
             var requestVolatile = round.volatile
+            if (!conversation.isChat) requestVolatile = listOf(requestVolatile, taskProgress())
+                .filter(String::isNotBlank).joinToString("\n\n")
             val bufferKey = round.bufferKey
             val textWrites = round.textWrites
             if (agentContextEnabled) {
@@ -566,16 +569,19 @@ class AgentEngine(
             lastThreshold = compactThreshold
             // Relief first: dropping repeated and old tool output is free, a summary costs a request
             // and rebuilds the cached prefix. Summarize only when relief cannot make enough room.
-            if (needsCompaction && !budget.recovery.forceCompaction && !conversation.isChat && working.size > 1) {
+            if (!conversation.isChat && working.size > 1 &&
+                (needsCompaction || estimate.total >= compactThreshold * ContextPressure.RELIEF_TARGET)) {
                 val relieved = ContextPressure.relieve(working, ExecutionProfiles.policy(replySettings.executionProfile).hygiene)
                 val after = estimateContext(relieved, requestSystemPrompt + requestVolatile, tools, withBreakdown = true)
-                if (after.total < compactThreshold * ContextPressure.RELIEF_TARGET) {
+                if (after.total < estimate.total) {
                     working.clear()
                     working.addAll(relieved)
-                    needsCompaction = false
                     lastEstimate = after.total
-                    emit(AgentEvent.Notice("Context trimmed instead of summarized: older tool output was shortened " +
-                        "(${estimate.total / 1000}K → ${after.total / 1000}K tokens). Full outputs stay available through read_tool_output."))
+                    if (!budget.recovery.forceCompaction && after.total < compactThreshold * ContextPressure.RELIEF_TARGET) {
+                        if (needsCompaction) emit(AgentEvent.Notice("Context trimmed instead of summarized: older tool output was shortened " +
+                            "(${estimate.total / 1000}K → ${after.total / 1000}K tokens). Full outputs stay available through read_tool_output."))
+                        needsCompaction = false
+                    }
                     emit(AgentEvent.EstimatedContext(after))
                 }
             }
@@ -598,7 +604,7 @@ class AgentEngine(
                     working.addAll(compacted)
                     // The window just shrank: refresh the context panel now
                     // instead of waiting for the next request's usage row.
-                    emit(AgentEvent.EstimatedContext(estimateContext(working, requestSystemPrompt, tools, withBreakdown = true)))
+                    emit(AgentEvent.EstimatedContext(estimateContext(working, requestSystemPrompt + requestVolatile, tools, withBreakdown = true)))
                 }
                 if (conversation.isChat && estimateContext(working, requestSystemPrompt, tools).total >= compactThreshold) {
                     emit(AgentEvent.Error("The latest message is too large for the available context. Shorten it or choose a model with a larger context."))
@@ -911,6 +917,10 @@ class AgentEngine(
                 val result = results.getValue(call.id)
                 working += toolMessage(call, result).withImagesResolved().let { if (visionAvailable) it else it.withImageText() }
                 emit(AgentEvent.ToolFinished(call.id, result))
+            }
+            if (!conversation.isChat && LoopGuard.shouldPause(deterministicFailures)) {
+                emit(AgentEvent.Error("Task paused: repeated blocked operations without progress. Completed tool results are saved. Inspect the last error or change the approach, then Resume."))
+                break
             }
             // Tell the model what the answer still needs before it writes one.
             // These checks used to run only after a finished answer, so a whole
@@ -1461,6 +1471,7 @@ class AgentEngine(
     ): ToolResult {
         val signature = toolCallSignature(call)
         deterministicFailures[signature]?.let { previous ->
+            LoopGuard.recordBlocked(deterministicFailures)
             val blocked = ToolResult(
                 false,
                 "Blocked unchanged retry: this exact ${call.name} call already failed deterministically. " +
@@ -1486,10 +1497,7 @@ class AgentEngine(
     }
 
     private fun toolCallSignature(call: ToolCallData): String {
-        val normalized = runCatching {
-            Json.parseToJsonElement(call.argumentsJson).toString()
-        }.getOrDefault(call.argumentsJson.trim())
-        return "${call.name}:$normalized"
+        return LoopGuard.signature(call)
     }
 
     private fun workspaceCall(call: ToolCallData, workspace: WorkspaceFs): ToolCallData {
@@ -2522,6 +2530,17 @@ class AgentEngine(
         }
         emit(AgentEvent.Compacting("Summarizing earlier messages…"))
         return try {
+            if (!chat && TaskContextRecovery.shouldRollover(working)) {
+                // A summary was just followed by a small number of messages.
+                // Re-summarizing it immediately burns requests and can loop.
+                // Use the saved evidence instead, leaving recent exchanges intact.
+                kotlin.coroutines.coroutineContext[TaskBudget]?.check()
+                emit(AgentEvent.Compacting("Repeated context pressure · using local task checkpoint"))
+                val summary = TaskContextRecovery.snapshot(older,
+                    minOf(4_000, retainedBudget.coerceAtLeast(256)), "repeated context pressure; local rollover")
+                emit(AgentEvent.Compacted(summary, keepCount))
+                return listOf(ContextHygiene.summaryMessage(summary)) + working.takeLast(keepCount)
+            }
             suspend fun summarizeWith(p: LlmProvider, cfg0: ProviderConfig, key: String, window: Int) =
                 HistoryCompactor.summarize(p, cfg0, key, older, window, sessionId,
                 stallTimeoutMs = stallSettingMs(),

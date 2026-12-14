@@ -609,6 +609,9 @@ class RunManager(
         // session-owned so nothing leaks across chats.
         if (!resume && !subagentContinuation && !goalContinuation && !conversation.isChat) todoStore.beginRun(sid)
         val recoveryMessages = if (resume) sessions.messages(sid).filter { it.turnId == turnId } else emptyList()
+        val taskProgress = TaskProgressCheckpoint(if (!conversation.isChat) with(sessions) {
+            recoveryMessages.withoutSubagentTurns().filterNot { it.id == record.initialPromptId }
+        } else emptyList())
         RunRecovery.missingResults(sessions.messages(sid)).forEach { sessions.addMessage(sid, it, turnId) }
         val initialId = record.initialPromptId.ifEmpty { "$turnId-user" }
         if (!subagentContinuation && sessions.messages(sid).none { it.id == initialId }) {
@@ -741,7 +744,10 @@ class RunManager(
                     resolveSubagentModel = modelResolver::resolve,
                     repoMapEnabled = repoMapOn,
                     pinnedInstructions = if (conversation.isChat) record.pins else
-                        TaskContextRecovery.instructions(record.pins, record.initialPrompt, contextLimit),
+                        TaskContextRecovery.instructions(record.pins, listOfNotNull(
+                            record.goal?.takeIf { it.checking }?.text?.let { "Active goal: $it" },
+                            record.initialPrompt.takeIf(String::isNotBlank)).joinToString("\n\n"), contextLimit),
+                    taskProgress = taskProgress::render,
                     subagentRuns = subagents,
                     steering = steeringInbox(sid, turnId),
                     durableEvent = { event ->
@@ -764,6 +770,12 @@ class RunManager(
                             }
                         }
                         handleEvent(sid, event)
+                        if (!conversation.isChat) when (event) {
+                            is AgentEvent.AssistantCommitted -> taskProgress.record(event.message)
+                            is AgentEvent.ToolMessageCommitted -> taskProgress.record(event.message)
+                            is AgentEvent.UserMessageInjected -> taskProgress.record(event.message)
+                            else -> Unit
+                        }
                         if (event is AgentEvent.ToolMessageCommitted || event is AgentEvent.Usage || event is AgentEvent.AssistantCommitted) {
                             val usage = budget.usage()
                             controls.update(sid) { it.copy(usedTokens = usage.first, usedCost = usage.second, elapsedMs = usage.third) }
