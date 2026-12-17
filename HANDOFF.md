@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-17. Read this first, then `docs/DEV_CHECKLIST.md`.
 
+## Multi-step Maps test — 2026-12-17
+
+User report: launched Google Maps, searched Tokyo Tower, enabled Satellite, and zoomed in. Layers map-type controls initially ignored taps/long presses/swipes while Traffic toggled; the agent used Settings to force-stop Maps and relaunched. The agent reported `zoom_percent` absent and substituted `pinch_out`; the tested APK version/tool schema is unconfirmed. Commit `3174561` does declare `zoom_percent`, and signed debug run 50079411274 passed. Verify installed version and start a fresh run before diagnosing a schema regression. The test was interrupted by an incoming Wi-Fi call which was accidentally answered, subsequently ended, and Maps restored. Rotation dispatch was interrupted and not verified; default map type restoration was not completed. Reconnect was correctly refused while device locked. Last verified state: Maps / Tokyo Tower / Satellite / zoomed in.
+
+Next priorities: (1) verify installed build and adjustable zoom independently; (2) retest Layers sheet without force-stop or other settings changes, capture actual observation tree/element bounds and action arguments if taps fail; (3) investigate unexpected foreground app and overlay handling, especially call UI, with explicit target-app scope and no answering/declining calls during unrelated tasks; (4) distinguish recoverable interruption/retry from terminal action failure; (5) finish satellite-to-default and rotation verification on a fresh unlocked session. Do not treat successful tool dispatch as verified UI change. No code changes or new APK in this documentation update.
+
 ## Zoom retest and adjustable precision — 2026-12-17
 
 Device report on signed build `8be76c4`: both native `zoom_in` and `zoom_out` visibly succeeded at x=500, y=1100, duration_ms=500, with fresh observation IDs. The first stale-observation attempt was rejected; re-observation recovered correctly. Zoom-in changed Tokyo Tower street view into building-footprint close-up; zoom-out exposed Imperial Palace, Tokyo Station, Rainbow Bridge and Tokyo Bay. Native zoom in/out, rotation and two-finger panning are now device-verified by the user's reports. The fixed original 6:1 contact-separation ratio caused a very large map change; exact app zoom ratio was not measured.
