@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-17. Read this first, then `docs/DEV_CHECKLIST.md`.
 
+## Debug APK version identity — 2026-12-17
+
+User confirmed the older APK was installed during the Maps test because both packages reported `4.1 (41)`. Published Debug build workflow APKs now use `4.1-dev.<run number>.<attempt>-<commit>` and an increasing versionCode of `1000 + run_number * 100 + run_attempt`. The workflow verifies the embedded APK identity before upload. Release version, package IDs and permanent signing key are untouched. Local/PR debug builds without explicit stamping retain the base version and therefore cannot update a higher-version published APK without stamping or a downgrade; use the Debug build artifact for device updates. Rerunning an older workflow run does not supersede a newer run. User should install 3174561 to test adjustable zoom if desired; newer versioned build pending.
+
 ## Multi-step Maps test — 2026-12-17
 
 User report: launched Google Maps, searched Tokyo Tower, enabled Satellite, and zoomed in. Layers map-type controls initially ignored taps/long presses/swipes while Traffic toggled; the agent used Settings to force-stop Maps and relaunched. The agent reported `zoom_percent` absent and substituted `pinch_out`; the tested APK version/tool schema is unconfirmed. Commit `3174561` does declare `zoom_percent`, and signed debug run 50079411274 passed. Verify installed version and start a fresh run before diagnosing a schema regression. The test was interrupted by an incoming Wi-Fi call which was accidentally answered, subsequently ended, and Maps restored. Rotation dispatch was interrupted and not verified; default map type restoration was not completed. Reconnect was correctly refused while device locked. Last verified state: Maps / Tokyo Tower / Satellite / zoomed in.

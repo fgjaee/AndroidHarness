@@ -51,6 +51,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set debug build identity
+        run: |
+          set -euo pipefail
+          # Run numbers increase for this publishing workflow; attempts distinguish reruns.
+          test "$GITHUB_RUN_ATTEMPT" -ge 1 && test "$GITHUB_RUN_ATTEMPT" -le 99
+          CODE=$((1000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          test "$CODE" -le 2100000000
+          SHA=$(git rev-parse --short=7 HEAD)
+          echo "ORG_GRADLE_PROJECT_debugVersionCode=$CODE" >> "$GITHUB_ENV"
+          echo "ORG_GRADLE_PROJECT_debugVersionSuffix=-dev.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT-$SHA" >> "$GITHUB_ENV"
+          echo "Debug APK version: $CODE / dev.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT-$SHA"
+
       - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
@@ -113,6 +125,16 @@ jobs:
           ACTUAL=$(printf '%s\n' "$CERTS" | sed -nE 's/^.*[Ss]igner[^:]*:.*certificate SHA-256 digest: ([[:xdigit:]]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)
           test "$ACTUAL" = "17d365e6c1c3df329bb03591119f327c8840705cc4630b981892776e0058f098"
           echo "APK signing identity verified."
+
+      - name: Verify APK version identity
+        run: |
+          set -euo pipefail
+          AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          test -n "$AAPT"
+          BADGING=$("$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk)
+          printf '%s\n' "$BADGING" | grep '^package:'
+          grep -F "versionCode='$ORG_GRADLE_PROJECT_debugVersionCode'" <<< "$BADGING"
+          grep "^package:" <<< "$BADGING" | grep -F "$ORG_GRADLE_PROJECT_debugVersionSuffix'"
 
       - name: Stamp APK with date + commit
         id: apk

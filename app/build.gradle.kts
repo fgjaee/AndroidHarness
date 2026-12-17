@@ -27,6 +27,13 @@ val githubBuildProperties = Properties().apply {
 // Load only from the ignored local build settings; never from public CI variables.
 // Device Flow never embeds an OAuth client secret or auth backend.
 val githubClientId = githubBuildProperties.getProperty("GITHUB_CLIENT_ID", "")
+// Published debug APKs carry a CI identity; release and unstamped local builds retain their versions.
+val debugVersionCode = providers.gradleProperty("debugVersionCode").orNull?.let {
+    it.toInt().also { code -> require(code in 42..2_100_000_000) { "Invalid debug version code" } }
+}
+val debugVersionSuffix = providers.gradleProperty("debugVersionSuffix").orNull
+require((debugVersionCode == null) == (debugVersionSuffix == null)) { "Set both debugVersionCode and debugVersionSuffix" }
+require(debugVersionSuffix == null || debugVersionSuffix.matches(Regex("-dev\\.[0-9]+\\.[0-9]+-[0-9a-f]{7,40}"))) { "Invalid debug version suffix" }
 val distributionChannel = providers.gradleProperty("distribution").getOrElse("github")
 require(distributionChannel in setOf("github", "play")) { "distribution must be github or play" }
 require(githubClientId.matches(Regex("[A-Za-z0-9]*"))) { "Invalid GitHub OAuth Client ID" }
@@ -116,6 +123,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            if (debugVersionSuffix != null) versionNameSuffix = debugVersionSuffix
         }
         // Opt-in, non-debuggable release-equivalent window for card frame measurements.
         // Test hosts never enter the normal release APK.
@@ -321,6 +329,10 @@ abstract class PrepareGpuRuntime @Inject constructor(private val execOps: ExecOp
             manifest.writeText("""{"schema":1,"abi":"$abi","sha256":"$digest","bytes":${library.length()},"asset":"$name","downloadBytes":${packageDirectory.file(name).get().asFile.length()}}""")
         }
     }
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+    debugVersionCode?.let { code -> variant.outputs.forEach { it.versionCode.set(code) } }
 }
 
 if (hasNdk) androidComponents.onVariants { variant ->
