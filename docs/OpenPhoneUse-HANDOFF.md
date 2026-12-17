@@ -37,3 +37,9 @@ The original signed build passed CI, but Lite (Economy) filtered out all phone t
 - Extend native backends using existing AndroidHarness shell routing only when explicitly chosen, respecting existing authorization. Do not replace accessibility with shell by default.
 - Evaluate upstream model and auth changes against AndroidHarness's own providers; do not duplicate account storage or authentication.
 - Expand gesture and accessibility instrumentation tests before release. No device-tested claim is made for this initial integration.
+
+## Live Google Maps test — 2026-12-17
+
+User-reported test on DeepSeek Flash, Balanced profile, 32.8K context: rotation reached a reported 44° against a 45° target, two-finger swipe visibly panned near Kikaishinko Kaikan, and one zoom direction visibly changed the Tokyo Tower map. The other reported pinch direction did not visibly change the map after two attempts (one 800 ms). Actual tool arguments and before/after map scale were not supplied, so neither a failed physical direction nor a gesture-engine defect is established. The report used the opposite zoom/pinch terminology from the existing implementation.
+
+Added explicit `zoom_in` (spread fingers) and `zoom_out` (contract fingers) action aliases; kept legacy physical names unchanged (`pinch_out` = zoom in, `pinch_in` = zoom out). Added alias and contraction-geometry unit tests. Next: run a short isolated bidirectional zoom test at intermediate map scale, capture fresh observations before/after each action and report exact action arguments and visible scale/landmarks. Do not use shell, root or ADB for this native-tool test. The screenshot also showed repeated context compactions (eight visible), 27 tool calls, two tool failures of unspecified cause, and 2m46s elapsed. Track separately; compaction cause and individual tool failures are not established.

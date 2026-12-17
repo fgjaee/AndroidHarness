@@ -67,7 +67,7 @@ private class PhoneObserveTool(private val runtime: PhoneRuntime) : Tool {
 
 private class PhoneActionTool(private val runtime: PhoneRuntime) : Tool {
     override val name = "phone_action"
-    override val description = "Operate the foreground Android app after phone_start. Actions: open_app (package_name), list_apps, tap or long_press (element or x,y), type (element,text; replaces field), swipe or two_finger_swipe (x,y,x2,y2), pinch_in or pinch_out (x,y), rotate (x,y,degrees), back, home. Except open_app/list_apps, every action needs the latest observation_id; then observe again to verify. Coordinates are original display pixels."
+    override val description = "Operate the foreground Android app after phone_start. Actions: open_app (package_name), list_apps, tap or long_press (element or x,y), type (element,text; replaces field), swipe or two_finger_swipe (x,y,x2,y2), zoom_in (fingers spread) or zoom_out (fingers move together), both (x,y); legacy aliases pinch_out = zoom_in and pinch_in = zoom_out, rotate (x,y,degrees), back, home. Except open_app/list_apps, every action needs the latest observation_id; then observe again to verify. Coordinates are original display pixels."
     override val parametersSchema = Schema.obj(mapOf(
         "action" to Schema.string("Action name from description."),
         "observation_id" to Schema.string("Latest phone_observe ID; single use."),
@@ -189,7 +189,7 @@ internal class PhoneRuntime(private val images: ImageStore) {
         fun str(key: String) = (args[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
             ?: throw ToolFailure("Missing or invalid $key")
         fun int(key: String) = (args[key] as? JsonPrimitive)?.intOrNull ?: throw ToolFailure("Missing or invalid $key")
-        val action = str("action")
+        val action = normalizePhoneAction(str("action"))
         if (action == "list_apps") {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val apps = s.packageManager.queryIntentActivities(intent, 0).map {

@@ -20,6 +20,14 @@ class EdgeGuardTest {
         assertNull(edges.rotate(200, 200, 181))
     }
 
+    @Test fun pinchInContractsContacts() {
+        val (a,b) = EdgeGuard.pinch(540, 1000, false, 1080, 2400, 40, 50, 60)
+        assertTrue(b.x2-a.x2 < b.x1-a.x1)
+        assertEquals(a.x2-a.x1, b.x1-b.x2)
+        assertEquals(a.y1, a.y2)
+        assertEquals(b.y1, b.y2)
+    }
+
     @Test fun pinchOutSeparatesContacts() {
         val (a,b) = EdgeGuard.pinch(540, 1000, true, 1080, 2400, 40, 50, 60)
         assertTrue(b.x2-a.x2 > b.x1-a.x1)
