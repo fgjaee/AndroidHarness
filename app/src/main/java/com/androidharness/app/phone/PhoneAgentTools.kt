@@ -67,7 +67,7 @@ private class PhoneObserveTool(private val runtime: PhoneRuntime) : Tool {
 
 private class PhoneActionTool(private val runtime: PhoneRuntime) : Tool {
     override val name = "phone_action"
-    override val description = "Operate the foreground Android app after phone_start. Actions: open_app (package_name), list_apps, tap or long_press (element or x,y), type (element,text; replaces field), swipe or two_finger_swipe (x,y,x2,y2), zoom_in (fingers spread) or zoom_out (fingers move together), both (x,y); legacy aliases pinch_out = zoom_in and pinch_in = zoom_out, rotate (x,y,degrees), back, home. Except open_app/list_apps, every action needs the latest observation_id; then observe again to verify. Coordinates are original display pixels."
+    override val description = "Operate the foreground Android app after phone_start. Actions: open_app (package_name), list_apps, tap or long_press (element or x,y), type (element,text; replaces field), swipe or two_finger_swipe (x,y,x2,y2), zoom_in (fingers spread) or zoom_out (fingers move together), both (x,y, optional zoom_percent); use 150 for a small change, 200 for a moderate change, 600 for a large change; legacy aliases pinch_out = zoom_in and pinch_in = zoom_out, rotate (x,y,degrees), back, home. Except open_app/list_apps, every action needs the latest observation_id; then observe again to verify. Coordinates are original display pixels."
     override val parametersSchema = Schema.obj(mapOf(
         "action" to Schema.string("Action name from description."),
         "observation_id" to Schema.string("Latest phone_observe ID; single use."),
@@ -79,6 +79,7 @@ private class PhoneActionTool(private val runtime: PhoneRuntime) : Tool {
         "x2" to Schema.integer("End X for swipe."),
         "y2" to Schema.integer("End Y for swipe."),
         "degrees" to Schema.integer("Rotation angle, clockwise positive, -180 to 180."),
+        "zoom_percent" to Schema.integer("Finger separation ratio for zoom/pinch, 125 to 600; 150 = subtle, 200 = default zoom, 600 = large/legacy pinch. Actual app zoom may differ."),
         "duration_ms" to Schema.integer("Gesture duration, 50 to 2000 ms.")
     ), required = listOf("action"))
     override val isReadOnly = false
@@ -189,7 +190,8 @@ internal class PhoneRuntime(private val images: ImageStore) {
         fun str(key: String) = (args[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
             ?: throw ToolFailure("Missing or invalid $key")
         fun int(key: String) = (args[key] as? JsonPrimitive)?.intOrNull ?: throw ToolFailure("Missing or invalid $key")
-        val action = normalizePhoneAction(str("action"))
+        val requestedAction = str("action")
+        val action = normalizePhoneAction(requestedAction)
         if (action == "list_apps") {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val apps = s.packageManager.queryIntentActivities(intent, 0).map {
@@ -285,7 +287,10 @@ internal class PhoneRuntime(private val images: ImageStore) {
                             listOf(arc(180f),arc(0f))
                         }
                         else -> {
-                            val (a,b) = EdgeGuard.pinch(x,y,action=="pinch_out",w,h,side,top,bottom)
+                            val zoomPercent = if ("zoom_percent" in args) int("zoom_percent")
+                                else if (requestedAction == "zoom_in" || requestedAction == "zoom_out") 200 else 600
+                            if (zoomPercent !in 125..600) throw ToolFailure("zoom_percent must be between 125 and 600.")
+                            val (a,b) = EdgeGuard.pinch(x,y,action=="pinch_out",w,h,side,top,bottom,zoomPercent)
                             listOf(track(a),track(b))
                         }
                     }

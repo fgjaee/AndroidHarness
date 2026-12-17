@@ -28,6 +28,26 @@ class EdgeGuardTest {
         assertEquals(b.y1, b.y2)
     }
 
+    @Test fun zoomMagnitudeUsesRequestedSeparationRatio() {
+        for (percent in listOf(125, 150, 200, 600)) {
+            val (a,b) = EdgeGuard.pinch(540, 1000, true, 1080, 2400, 40, 50, 60, percent)
+            val (c,d) = EdgeGuard.pinch(540, 1000, false, 1080, 2400, 40, 50, 60, percent)
+            assertEquals(percent / 100.0, (b.x2-a.x2).toDouble() / (b.x1-a.x1), 0.04)
+            assertEquals(a.x1, c.x2)
+            assertEquals(b.x1, d.x2)
+            assertEquals(a.x2, c.x1)
+            assertEquals(b.x2, d.x1)
+        }
+    }
+
+    @Test fun adjustablePinchStaysInsideFoldableGestureInsets() {
+        val (a,b) = EdgeGuard.pinch(0, 0, true, 1840, 2200, 45, 35, 50, 150)
+        assertTrue(a.x1 >= 45 && a.x2 >= 45)
+        assertTrue(b.x1 < 1840 - 45 && b.x2 < 1840 - 45)
+        assertEquals(35, a.y1)
+        assertEquals(a.x1-a.x2, b.x2-b.x1)
+    }
+
     @Test fun pinchOutSeparatesContacts() {
         val (a,b) = EdgeGuard.pinch(540, 1000, true, 1080, 2400, 40, 50, 60)
         assertTrue(b.x2-a.x2 > b.x1-a.x1)

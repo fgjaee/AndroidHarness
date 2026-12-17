@@ -2,6 +2,7 @@ package com.androidharness.app.phone.upstream.service
 
 import com.androidharness.app.phone.upstream.agent.TwoFingerGesture
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Keeps injected touches out of the system gesture strips: a start near a side edge is taken as 뒤로가기,
@@ -60,11 +61,13 @@ internal object EdgeGuard {
 
     /**
      * The two fingers of a pinch around (x, y), side by side: from close together to far apart when [zoomIn], the
-     * other way otherwise. The center stays off the gesture strips, and moves inward so both fingers stay between the side strips.
+     * other way otherwise. [zoomPercent] is the far/near separation ratio times 100, not an app zoom-level guarantee.
+     * The center moves inward so both fingers stay between the side gesture strips.
      */
-    fun pinch(x: Int, y: Int, zoomIn: Boolean, width: Int, height: Int, side: Int, top: Int, bottom: Int): Pair<Stroke, Stroke> {
+    fun pinch(x: Int, y: Int, zoomIn: Boolean, width: Int, height: Int, side: Int, top: Int, bottom: Int, zoomPercent: Int = 600): Pair<Stroke, Stroke> {
+        require(zoomPercent in 125..600)
         val far = minOf((width * PINCH_FAR).toInt(), maxOf(0, (width - 1 - 2 * side) / 2))
-        val near = minOf((width * PINCH_NEAR).toInt(), far)
+        val near = (far * 100.0 / zoomPercent).roundToInt().coerceIn(0, far)
         // Near an edge the center moves inward, so the fingers still travel their full distance.
         val cx = x.coerceIn(side + far, maxOf(side + far, width - 1 - side - far))
         val cy = y.coerceIn(top, maxOf(top, height - 1 - bottom))
@@ -72,7 +75,6 @@ internal object EdgeGuard {
         return Stroke(cx - from, cy, cx - to, cy) to Stroke(cx + from, cy, cx + to, cy)
     }
 
-    /** Each finger's distance from the center at the close and far ends of a pinch, as a share of the width. */
-    private const val PINCH_NEAR = 0.05
+    /** Maximum distance of each finger from the center as a share of the display width. */
     private const val PINCH_FAR = 0.3
 }

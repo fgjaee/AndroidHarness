@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-17. Read this first, then `docs/DEV_CHECKLIST.md`.
 
+## Zoom retest and adjustable precision — 2026-12-17
+
+Device report on signed build `8be76c4`: both native `zoom_in` and `zoom_out` visibly succeeded at x=500, y=1100, duration_ms=500, with fresh observation IDs. The first stale-observation attempt was rejected; re-observation recovered correctly. Zoom-in changed Tokyo Tower street view into building-footprint close-up; zoom-out exposed Imperial Palace, Tokyo Station, Rainbow Bridge and Tokyo Bay. Native zoom in/out, rotation and two-finger panning are now device-verified by the user's reports. The fixed original 6:1 contact-separation ratio caused a very large map change; exact app zoom ratio was not measured.
+
+Added bounded `zoom_percent` (125–600; finger separation ratio times 100, not actual map zoom percentage). Example: 150 = 1.5:1, 200 = 2:1, 600 = 6:1. Default for explicit zoom actions is now 200; legacy physical pinch commands default to 600. Geometry tests check requested ratios, inverse gestures, and foldable edge protection. Next device test: `zoom_in` and `zoom_out` with zoom_percent=150, duration_ms=500, intermediate scale and fresh observations. App-specific zoom sensitivity and this refinement are not yet device-verified.
+
 ## Live Google Maps test — 2026-12-17
 
 User-reported test on DeepSeek Flash, Balanced profile, 32.8K context: rotation reached a reported 44° against a 45° target, two-finger swipe visibly panned near Kikaishinko Kaikan, and one zoom direction visibly changed the Tokyo Tower map. The other reported pinch direction did not visibly change the map after two attempts (one 800 ms). Actual tool arguments and before/after map scale were not supplied, so neither a failed physical direction nor a gesture-engine defect is established. The report used the opposite zoom/pinch terminology from the existing implementation.
