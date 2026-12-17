@@ -1910,6 +1910,13 @@ class AgentEngine(
                 emitEvent(AgentEvent.ApprovalNeeded(request))
                 request.response.await()
             }
+            tool is com.androidharness.app.phone.PhoneStartTool -> {
+                val request = ApprovalRequest(call, "Start phone agent for this run",
+                    "Allow live screen reading and phone interaction until this run ends. Screen contents may be sent to the selected AI provider.",
+                    "phone-start:${call.id}")
+                emitEvent(AgentEvent.ApprovalNeeded(request))
+                request.response.await()
+            }
             isPkgInstall -> {
                 // Mandatory confirmation: even in FULL_ACCESS or FULL_AUTO mode,
                 // package installation ALWAYS requires explicit user confirmation (Decline or Allow).

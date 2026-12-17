@@ -1,6 +1,10 @@
 # AndroidHarness fork — development handoff
 
-Last updated: 2026-12-14. Read this first, then `docs/DEV_CHECKLIST.md`.
+Last updated: 2026-12-16. Read this first, then `docs/DEV_CHECKLIST.md`.
+
+## OpenPhoneUse integration — 2026-12-16, ChatGPT
+
+Branch: `feature/google-drive`, base `3280b7b`. Imported the upstream screen tree/compression, occlusion and gesture geometry at revision `de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad` with MIT notice. Added AndroidHarness Phone Agent accessibility service and existing-agent tools `phone_start`, `phone_observe`, `phone_action`. Existing models, memory, automation, MCP, shell and signing infrastructure preserved. Native concurrent two-finger swipe, pinch and rotation are now available through the agent, alongside taps, launch, text and navigation. Run-scoped consent, fresh observation IDs and foreground revalidation are enforced. See [detailed handoff](docs/OpenPhoneUse-HANDOFF.md) for capabilities, current limitations, and test plan. This is an initial integration; build and device verification pending. No change to signing or main.
 
 ## Long-running Code reliability — 2026-12-14, ChatGPT
 
