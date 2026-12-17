@@ -25,6 +25,10 @@ Imported and namespaced in `app/phone/upstream`: OpenPhoneUse UiNode, TreeCompre
 
 The existing Debug build workflow on feature/google-drive runs unit tests, signed debug assemble, certificate verification, and artifact upload. Commit marker [build apk] requests the build. Device test remains required: enable AndroidHarness Phone Agent in Accessibility settings; start an ordinary chat with tools enabled, request an action in a benign app, approve Phone Start, and observe the result. Also test a two-finger swipe on the Pixel Fold, cover-to-inner-display transition, pinch and rotate in a map, typing in a normal test field, protected capture, permission revocation, run cancellation, and concurrent chat rejection. Test on a non-rooted device too.
 
+## Lite-mode fix (2026-12-17)
+
+The original signed build passed CI, but Lite (Economy) filtered out all phone tools through the core tool allowlist. The correction includes phone_start, phone_observe and phone_action in that allowlist, retains the existing authorization checks and adds regression coverage. The earlier APK can be tested in Balanced mode. Verify the follow-up signed APK in Economy and Balanced with the accessibility service enabled; no shell fallback is necessary for this test.
+
 ## Remaining work
 
 - Real device validation and screenshot/model-coordinate mapping on providers that resize images.

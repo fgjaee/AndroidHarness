@@ -68,11 +68,22 @@ class ExecutionProfileTest {
     }
 
     @Test fun `every lite tool is a real registered tool`() {
-        val sources = java.io.File("src/main/java/com/androidharness/app/tools").walkTopDown()
-            .filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        val sources = listOf("tools", "phone").joinToString("\n") { folder ->
+            java.io.File("src/main/java/com/androidharness/app/$folder").walkTopDown()
+                .filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        }
         val declared = Regex("""(?:override val name\s*=\s*|const val NAME\s*=\s*)"([a-z_]+)"""").findAll(sources).map { it.groupValues[1] }.toSet()
         val missing = ExecutionProfiles.LITE_TOOLS.filterNot { it in declared || sources.contains("\"$it\"") }
         assertTrue("Lite tools with no tool definition: $missing", missing.isEmpty())
+    }
+
+    @Test fun `lite mode exposes the complete phone control loop`() {
+        listOf("phone_start", "phone_observe", "phone_action").forEach {
+            assertTrue("Missing phone tool in Lite: $it", it in ExecutionProfiles.LITE_TOOLS)
+        }
+        // Economy must keep its other cost-control policies unchanged.
+        assertEquals(32_768, ExecutionProfiles.policy(ExecutionProfile.ECONOMY).autoContextBudget)
+        assertTrue(ExecutionProfiles.policy(ExecutionProfile.ECONOMY).liteTools)
     }
 
     @Test fun `lite mode keeps the tools that carry approval cards and undo`() {

@@ -1,6 +1,10 @@
 # AndroidHarness fork — development handoff
 
-Last updated: 2026-12-16. Read this first, then `docs/DEV_CHECKLIST.md`.
+Last updated: 2026-12-17. Read this first, then `docs/DEV_CHECKLIST.md`.
+
+## Phone Agent Lite mode regression — 2026-12-17, ChatGPT
+
+User reported that the successful initial integration APK did not expose any phone tools in Lite Agent mode. Root cause: `ExecutionProfiles.LITE_TOOLS` omitted all three tools, so AgentEngine filtered them out. Added the three native tools to the Economy allowlist and concise Lite prompt guidance; expanded the registry-source test to include the phone package and added a regression test. No change to the existing run consent, accessibility availability, workspace or Plan-mode checks. Existing build #6 passed, but the fix needs a new APK and device confirmation. Until installed, choose Balanced and retry the test with the accessibility service enabled.
 
 ## OpenPhoneUse integration — 2026-12-16, ChatGPT
 

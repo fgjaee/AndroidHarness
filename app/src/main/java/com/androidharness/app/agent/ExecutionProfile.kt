@@ -66,6 +66,8 @@ object ExecutionProfiles {
         "env_status", "doctor", "read_logcat",
         "pkg_install", "pkg_search", "pkg_list", "android_sdk_install",
         "request_storage_access",
+        // Native phone control retains run-specific consent and observation checks in Lite.
+        "phone_start", "phone_observe", "phone_action",
         "git_status", "git_diff", "git_log", "git_commit",
         "todo_write", "ask_user", "read_tool_output",
         "web_search", "web_fetch", "skill_view",
