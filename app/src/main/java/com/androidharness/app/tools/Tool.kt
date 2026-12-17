@@ -192,6 +192,7 @@ class ToolRegistry(private val tools: List<Tool>) {
             }
             if (imageStore != null) {
                 baseTools.add(ReadImageTool(imageStore))
+                baseTools.addAll(com.androidharness.app.phone.phoneAgentTools(imageStore))
             }
             if (browserController != null) {
                 baseTools.addAll(

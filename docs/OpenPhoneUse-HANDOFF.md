@@ -1,0 +1,35 @@
+# AndroidHarness Phone Agent — integration handoff
+
+Date: 2026-12-16
+Upstream: https://github.com/joungminsung/OpenPhoneUse
+Pinned source: de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
+License: MIT; preserved in app/src/main/assets/licenses/OpenPhoneUse.txt.
+Destination base: AndroidHarness 2fa9aa7f876a581df579b766f745e834241c54e9.
+
+## Scope
+
+Keep AndroidHarness's existing agent/model providers (including ChatGPT account support), chat memory, automation scheduler, MCP, local development, root/Shizuku/ADB/Dhizuku and GitHub integration. Do not import redundant versions of those subsystems.
+
+Imported and namespaced in `app/phone/upstream`: OpenPhoneUse UiNode, TreeCompressor, Occlusion, AccessibilityTreeReader, ReadBudget, NodeMatch, EdgeGuard, TwoFingerGesture, with its tree-compression tests. Android package names and host-service references were adapted; password text/hints are not retained by the imported reader. The MIT attribution is bundled with the app. Future syncs should compare with the pinned revision and retain the adapter changes.
+
+## First integration slice
+
+- User-enabled Android accessibility service; Android 11+ for screenshot capture; existing app minimum SDK unchanged.
+- Phone Start (explicit run-specific approval), Observe (compressed foreground UI and full-resolution screenshot for vision models), and Action (launcher discovery/opening, numbered/coordinate taps, long press, text replacement, swipe, two-finger swipe, pinch, rotation, system Back/Home).
+- Native simultaneous two-contact gestures modeled on upstream. Screen coordinates are checked against current display geometry, including fold changes.
+- One active run owns the controller; each screen action consumes a fresh observed ID. A changed foreground tree, expiration, lock screen, unavailable capture, password field, or disconnected service stops the action. Screenshot API is not bypassed via root.
+- Actions are reported as dispatched, not task success. Agent must observe again after each action. Existing tool mode/approval rules still apply; start requires explicit confirmation even in automatic mode.
+- No new login system, no new AI loop, no separate APK. Existing AndroidHarness tool registry uses the active model for phone operations.
+
+## Testing
+
+Existing PR build workflow runs unit tests and debug assemble. Device test remains required: enable AndroidHarness Phone Agent in Accessibility settings; start an ordinary chat with tools enabled, request an action in a benign app, approve Phone Start, and observe the result. Also test a two-finger swipe on the Pixel Fold, cover-to-inner-display transition, pinch and rotate in a map, typing in a normal test field, protected capture, permission revocation, run cancellation, and concurrent chat rejection. Test on a non-rooted device too.
+
+## Remaining work
+
+- Real device validation and screenshot/model-coordinate mapping on providers that resize images.
+- Dedicated Phone Agent entry point/settings/status UI, stop button, session takeover feedback and explicit opt-in for unattended routines.
+- Port upstream adaptive screen settling, screenshot mark overlays, safe action/result verification, and route replay after device tests. Current exact tree comparison intentionally refuses stale observations; dynamic text may require a retry.
+- Extend native backends using existing AndroidHarness shell routing only when explicitly chosen, respecting existing authorization. Do not replace accessibility with shell by default.
+- Evaluate upstream model and auth changes against AndroidHarness's own providers; do not duplicate account storage or authentication.
+- Expand gesture and accessibility instrumentation tests before release. No device-tested claim is made for this initial integration.
