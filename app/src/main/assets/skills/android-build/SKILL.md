@@ -58,3 +58,12 @@ Read `references/release.md`. A signed APK works for GitHub Releases. Google Pla
 
 ## Verification
 The build command prints an APK path, `apksigner verify` passed, and installation or launch was confirmed by a real result, not assumed.
+
+## Closed-loop development on this device
+For a requested fix, pin a reproducible failure and a visible pass condition. Use the existing Goal with the project's targeted test as its check command. Record the current commit and the failing result. Edit the smallest relevant files. Run that test and the build route above. On failure, fix the first actionable diagnostic and repeat. Stop after three attempts or two identical failures without progress. Respect the task budget.
+
+After approved installation, verify the expected version. For an authorized privileged shell, copy scripts/check-device.sh with skill_view, then run sh check-device.sh PACKAGE on the unlocked test device. If interrupted, pause. For accessibility-only tasks use phone_start with packages set to the exact target, then phone_action open_app and phone_observe. Never substitute a privileged shell for an accessibility-only request.
+
+Exercise the reproduction and assert the pass condition. For stable navigation use element taps with expect_id (bare new resource ID from source or a prior observation). Save verified routes in project notes. To reuse one, pass the exact route and package to phone_start for review, open the target at its starting state and call phone_action replay once. Observe the final state. A dispatch, foreground check or saved route alone cannot prove a fix. If interrupted, stop until the intended app is restored. Never repeat a potentially consequential action on an ambiguous result.
+
+If the assertion fails, collect package-filtered read_logcat evidence, revise and repeat within the same attempt limit. Report build, install, launch and assertion separately. If install or device access is unavailable, preserve the local test result and mark the device checks pending.

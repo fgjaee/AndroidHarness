@@ -50,10 +50,19 @@ internal fun phoneAgentTools(images: ImageStore): List<Tool> {
 internal class PhoneStartTool(private val runtime: PhoneRuntime) : Tool {
     override val name = "phone_start"
     override val description = "Start a user-approved live phone-control session for this AI run. Only call when the user asks to operate the phone. On Android 11+, enable AndroidHarness Phone Agent in Android Accessibility settings first. After approval use phone_action to open an app, then phone_observe and phone_action in a loop."
-    override val parametersSchema = Schema.obj(emptyMap())
+    override val parametersSchema = Schema.obj(mapOf(
+        "packages" to Schema.string("Exact comma-separated target package names, 1-6. List all apps needed."),
+        "route" to Schema.string("Optional saved single-app tap route like settings>display>brightness. Review with user. Run once with action replay.")
+    ), required = listOf("packages"))
+    private fun plan(a: JsonObject) = PhonePlan.parse(
+        (a["packages"] as? JsonPrimitive)?.content.orEmpty(), (a["route"] as? JsonPrimitive)?.content.orEmpty())
+    fun preview(a: JsonObject) = plan(a)?.let {
+        "Allow screen reading and control for this run in ${it.apps.joinToString()}. Screen content may reach your AI provider." +
+            if (it.steps.isEmpty()) "" else "\nAlso approve one local replay:\n" + it.steps.joinToString("\n") { (from,to) -> "Tap $from, verify $to" }
+    }
     override val isReadOnly = false
     override fun isAvailable(ctx: ToolContext) = Build.VERSION.SDK_INT >= 30 && ctx.sessionId != null
-    override suspend fun execute(args: JsonObject, ctx: ToolContext) = runtime.start(ctx)
+    override suspend fun execute(args: JsonObject, ctx: ToolContext) = runtime.start(ctx, plan(args) ?: throw ToolFailure("Invalid phone scope."))
 }
 
 private class PhoneObserveTool(private val runtime: PhoneRuntime) : Tool {
@@ -67,8 +76,9 @@ private class PhoneObserveTool(private val runtime: PhoneRuntime) : Tool {
 
 private class PhoneActionTool(private val runtime: PhoneRuntime) : Tool {
     override val name = "phone_action"
-    override val description = "Operate the foreground Android app after phone_start. Actions: open_app (package_name), list_apps, tap or long_press (element or x,y), type (element,text; replaces field), swipe or two_finger_swipe (x,y,x2,y2), zoom_in (fingers spread) or zoom_out (fingers move together), both (x,y, optional zoom_percent); use 150 for a small change, 200 for a moderate change, 600 for a large change; legacy aliases pinch_out = zoom_in and pinch_in = zoom_out, rotate (x,y,degrees), back, home. Except open_app/list_apps, every action needs the latest observation_id; then observe again to verify. Coordinates are original display pixels."
+    override val description = "Operate the foreground Android app after phone_start. Actions: replay (once for a preapproved route), open_app (package_name), list_apps, tap or long_press (element or x,y), type (element,text; replaces field), swipe or two_finger_swipe (x,y,x2,y2), zoom_in (fingers spread) or zoom_out (fingers move together), both (x,y, optional zoom_percent); use 150 for a small change, 200 for a moderate change, 600 for a large change; legacy aliases pinch_out = zoom_in and pinch_in = zoom_out, rotate (x,y,degrees), back, home. Except open_app/list_apps, every action needs the latest observation_id; then observe again to verify. Coordinates are original display pixels."
     override val parametersSchema = Schema.obj(mapOf(
+        "expect_id" to Schema.string("For element taps: expected new Android view ID after the tap (bare name). Consecutive verified taps return a reusable route. Save it to project notes if requested."),
         "action" to Schema.string("Action name from description."),
         "observation_id" to Schema.string("Latest phone_observe ID; single use."),
         "package_name" to Schema.string("Installed launcher app package for open_app."),
@@ -114,10 +124,92 @@ internal class PhoneRuntime(private val images: ImageStore) {
         return s
     }
 
-    suspend fun start(ctx: ToolContext): ToolResult = lock.withLock {
-        run = identity(ctx)
+    private lateinit var plan: PhonePlan
+    private var target: String? = null
+    private var nextShot = 0L
+    private var learned = emptyList<String>()
+    private var replayAvailable = false
+
+    suspend fun start(ctx: ToolContext, scope: PhonePlan): ToolResult = lock.withLock {
+        val owner = identity(ctx)
+        if (owner.service.packageName in scope.apps || "com.android.systemui" in scope.apps)
+            throw ToolFailure("Cannot target AndroidHarness or System UI.")
+        run = owner
+        plan = scope
+        target = scope.apps.singleOrNull()
         observation = null
-        ToolResult(true, "Phone agent authorized for this run. Open a named app with phone_action or switch to the target app, then call phone_observe.")
+        learned = emptyList()
+        replayAvailable = scope.steps.isNotEmpty()
+        ToolResult(true, "Approved for ${scope.apps}. Open the intended app with open_app. Use observe before interaction." +
+            (target?.let { owner.service.getSharedPreferences("phone_routes", Context.MODE_PRIVATE).getString(it, null) }
+                ?.let { " Last verified ID route: $it. For reuse request a fresh phone_start with route." } ?: ""))
+    }
+
+    private fun checkForeground(s: HarnessPhoneService, launching: Boolean = false) {
+        val active = s.rootInActiveWindow
+        val pkg = active?.packageName?.toString()
+        val audio = s.getSystemService(android.media.AudioManager::class.java)?.mode
+        val interrupted = audio == null || audio != android.media.AudioManager.MODE_NORMAL ||
+            s.getSystemService(KeyguardManager::class.java)?.isDeviceLocked != false ||
+            s.getSystemService(PowerManager::class.java)?.isInteractive != true ||
+            HarnessPhoneService.current !== s
+        val allowed = if (launching) pkg == s.packageName || pkg == target else plan.permits(pkg, target, interrupted)
+        val windows = s.windows
+        val base = windows.firstOrNull { it.id == active?.windowId }
+        val overlay = base != null && windows.any {
+            it.layer > base.layer && it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+                it.root?.packageName?.toString() != pkg
+        }
+        if (overlay || interrupted || !allowed || pkg == null) {
+            observation = null
+            throw ToolFailure("Paused: call, lock or unexpected app. Do not interact with the interruption. Wait for the user to restore the target, then observe again.")
+        }
+    }
+
+    private suspend fun settle(s: HarnessPhoneService) {
+        val limit = SystemClock.elapsedRealtime() + 650
+        do {
+            delay(80)
+        } while (SystemClock.elapsedRealtime() - s.lastChange < 120 && SystemClock.elapsedRealtime() < limit)
+    }
+
+    private fun unique(s: HarnessPhoneService, name: String): AccessibilityNodeInfo? {
+        val full = "$target:id/$name"
+        return s.rootInActiveWindow?.findAccessibilityNodeInfosByViewId(full)
+            ?.singleOrNull()?.takeIf { it.viewIdResourceName == full && it.isVisibleToUser &&
+                !it.isPassword && it.packageName?.toString() == target }
+    }
+
+    private suspend fun awaitId(s: HarnessPhoneService, name: String): Boolean {
+        repeat(12) {
+            delay(150)
+            checkForeground(s)
+            if (unique(s, name) != null) return true
+        }
+        return false
+    }
+
+    private suspend fun replay(s: HarnessPhoneService): ToolResult {
+        if (!replayAvailable) throw ToolFailure("A new phone_start with explicit route approval is required.")
+        replayAvailable = false
+        observation = null
+        for ((i, pair) in plan.steps.withIndex()) {
+            val (from, to) = pair
+            val c = capture(s)
+            c.screenshot.recycle()
+            val source = c.screen.elements.values.singleOrNull { it.viewId == "$target:id/$from" }
+            val clicked = withContext(Dispatchers.Main.immediate) {
+                checkForeground(s)
+                val live = unique(s, from)
+                source != null && !source.covered && source.uncovered == null && source.enabled &&
+                    source.clickable && !source.editable && live != null && live.windowId == c.window &&
+                    live.isClickable && live.isEnabled && !live.isEditable && unique(s, to) == null &&
+                    live.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            if (!clicked || !awaitId(s, to))
+                return ToolResult(false, "Stopped at step ${i+1}: $from > $to unverified. Inspect state before retrying.")
+        }
+        return ToolResult(true, "Verified ${plan.steps.size} resource-ID transitions locally. Final element: ${plan.steps.last().second}")
     }
 
     private data class Capture(val screen: CompressedScreen, val window: Int, val screenshot: Bitmap)
@@ -125,12 +217,15 @@ internal class PhoneRuntime(private val images: ImageStore) {
 
     @android.annotation.TargetApi(30)
     private suspend fun capture(s: HarnessPhoneService): Capture {
+        checkForeground(s)
+        delay((nextShot - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+        checkForeground(s)
         val active = s.rootInActiveWindow ?: throw ToolFailure("No foreground accessibility window.")
         val pkg = active.packageName?.toString() ?: throw ToolFailure("Foreground app is unknown.")
         if (pkg == s.packageName) throw ToolFailure("AndroidHarness is foreground. Open the target app first.")
         val id = active.windowId
         // Android's screenshot API respects secure windows. No root or shell fallback.
-        delay(550)
+        nextShot = SystemClock.elapsedRealtime() + 550
         val bitmap = screenshot(s) ?: throw ToolFailure("Android blocked screenshot capture or the screen is unavailable.")
         try {
             val reader = AccessibilityTreeReader(s)
@@ -138,6 +233,7 @@ internal class PhoneRuntime(private val images: ImageStore) {
                 reader.snapshot(bitmap.width, bitmap.height, s.resources.displayMetrics.density,
                     SystemClock.uptimeMillis() + 1500)
             }
+            checkForeground(s)
             val latest = s.rootInActiveWindow ?: throw ToolFailure("Foreground window disappeared.")
             if (latest.windowId != id || latest.packageName?.toString() != pkg ||
                 snap.packageName != pkg || snap.ownAppInFront) throw ToolFailure("Foreground window changed; observe again.")
@@ -173,14 +269,19 @@ internal class PhoneRuntime(private val images: ImageStore) {
     suspend fun observe(ctx: ToolContext): ToolResult = lock.withLock {
         val s = authorized(ctx)
         observation = null
+        settle(s)
         val c = capture(s)
         try {
+            checkForeground(s)
             val id = UUID.randomUUID().toString()
             val image = if (ctx.imageInputAllowed) withContext(Dispatchers.IO) {
                 images.saveCloseUp(c.screenshot, "phone-screen")
             } else null
             observation = Observation(id, c.screen, c.window, SystemClock.elapsedRealtime())
-            ToolResult(true, "observation_id: ${id}\nOriginal display pixels; use this ID once.\n${c.screen.text}", image = image)
+            val ids = c.screen.elements.filterValues { it.clickable || it.checkable }.mapNotNull { (k,n) ->
+                n.viewId?.takeIf { it.startsWith("$target:id/") }?.let { "$k=${it.substringAfter('/')}" }
+            }.joinToString(" ")
+            ToolResult(true, "observation_id: ${id}\nOriginal display pixels; use this ID once.\n${c.screen.text}\nView IDs: $ids", image = image)
         } finally { c.screenshot.recycle() }
     }
 
@@ -192,6 +293,7 @@ internal class PhoneRuntime(private val images: ImageStore) {
         fun int(key: String) = (args[key] as? JsonPrimitive)?.intOrNull ?: throw ToolFailure("Missing or invalid $key")
         val requestedAction = str("action")
         val action = normalizePhoneAction(requestedAction)
+        if (action == "replay") return@withLock replay(s)
         if (action == "list_apps") {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val apps = s.packageManager.queryIntentActivities(intent, 0).map {
@@ -202,11 +304,22 @@ internal class PhoneRuntime(private val images: ImageStore) {
         if (action == "open_app") {
             observation = null
             val pkg = str("package_name")
+            if (pkg !in plan.apps) throw ToolFailure("Outside approved packages. Request a new phone_start.")
+            checkForeground(s, launching = true)
+            learned = emptyList()
             if (pkg == s.packageName) throw ToolFailure("Cannot control AndroidHarness itself.")
             val intent = s.packageManager.getLaunchIntentForPackage(pkg)
                 ?: throw ToolFailure("No visible launcher activity for $pkg.")
-            withContext(Dispatchers.Main.immediate) { s.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            return@withLock ToolResult(true, "Launch requested for $pkg. Call phone_observe to confirm.")
+            withContext(Dispatchers.Main.immediate) { checkForeground(s, launching = true); s.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            target = pkg
+            repeat(16) {
+                delay(150)
+                if (s.rootInActiveWindow?.packageName?.toString() == pkg) {
+                    checkForeground(s)
+                    return@withLock ToolResult(true, "Verified foreground package $pkg. Observe next.")
+                }
+            }
+            return@withLock ToolResult(false, "Launch unconfirmed. Check foreground before continuing.")
         }
         val previous = observation ?: throw ToolFailure("Call phone_observe first.")
         observation = null
@@ -214,7 +327,8 @@ internal class PhoneRuntime(private val images: ImageStore) {
             throw ToolFailure("Observation expired or does not match; observe again.")
         val c = capture(s)
         c.screenshot.recycle()
-        if (c.window != previous.window || c.screen.text != previous.screen.text ||
+        if (c.screen.displayWidth != previous.screen.displayWidth || c.screen.displayHeight != previous.screen.displayHeight ||
+            c.window != previous.window || c.screen.text != previous.screen.text ||
             c.screen.elements != previous.screen.elements)
             throw ToolFailure("Screen changed since observation; observe again. No action executed.")
         val screen = c.screen
@@ -236,7 +350,16 @@ internal class PhoneRuntime(private val images: ImageStore) {
         val ms = ((args["duration_ms"] as? JsonPrimitive)?.intOrNull ?: when(action) {
             "tap" -> 60; "long_press" -> 650; else -> 450
         }).coerceIn(if (action == "long_press") 550 else 50, 2000).toLong()
+        val expected = if ("expect_id" in args) str("expect_id") else null
+        val from = if (expected != null) node().viewId?.removePrefix("$target:id/") else null
+        if (expected != null && (action != "tap" || from == null ||
+                PhonePlan.parse(target.orEmpty(), "$from>$expected") == null ||
+                unique(s, from) == null || unique(s, expected) != null))
+            throw ToolFailure("Need a unique tap target and a new, distinct expected view ID.")
+        val prior = learned
+        learned = emptyList()
         val ok = withContext(Dispatchers.Main.immediate) {
+            checkForeground(s)
             if (HarnessPhoneService.current !== s || s.rootInActiveWindow?.windowId != c.window)
                 throw ToolFailure("Foreground window or service changed.")
             when (action) {
@@ -299,7 +422,27 @@ internal class PhoneRuntime(private val images: ImageStore) {
                 else -> throw ToolFailure("Unknown phone action: $action")
             }
         }
-        ToolResult(ok, if (ok) "Action dispatched. Call phone_observe to verify the actual result." else "Android rejected or cancelled the action. Observe again.")
+        if (!ok) return@withLock ToolResult(false, "Action rejected. Observe before retrying.")
+        if (expected != null && from != null) {
+            if (!awaitId(s, expected)) return@withLock ToolResult(false, "Tap dispatched but $expected unverified. Inspect before retrying.")
+            learned = if (prior.lastOrNull() == from && expected !in prior && prior.size < 13)
+                prior + expected else listOf(from, expected)
+            s.getSharedPreferences("phone_routes", Context.MODE_PRIVATE).edit()
+                .putString(target!!, learned.joinToString(">")).apply()
+            return@withLock ToolResult(true, "Verified $expected appeared. Route for $target: ${learned.joinToString(">")}")
+        }
+        if (action == "type" || (action == "tap" && "element" in args && node().checkable)) {
+            settle(s)
+            checkForeground(s)
+            val before = node()
+            val live = AccessibilityTreeReader(s).resolve(before)
+            val verified = live != null && (before.viewId == null || live.viewIdResourceName == before.viewId) &&
+                !live.isPassword && live.isVisibleToUser && live.windowId == c.window &&
+                if (action == "type") live.isEditable && live.text?.toString() == str("text")
+                else live.isCheckable && live.isChecked != before.checked
+            return@withLock ToolResult(verified, if (verified) "Verified field change." else "Dispatched, field state unconfirmed. Observe before retrying.")
+        }
+        ToolResult(true, "Dispatched only. Observe again before claiming success.")
     }
 
     private fun line(x1: Int,y1: Int,x2: Int,y2: Int) = Path().apply {

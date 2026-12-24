@@ -1861,6 +1861,13 @@ class AgentEngine(
             return request.response.await()
         }
         val approved = when {
+            tool is com.androidharness.app.phone.PhoneStartTool -> {
+                val request = ApprovalRequest(call, "Start phone agent for this run",
+                    tool.preview(parsedArgs) ?: return ToolResult(false, "Provide packages and a valid optional replay route."),
+                    "phone-start:${call.id}")
+                emitEvent(AgentEvent.ApprovalNeeded(request))
+                request.response.await()
+            }
             hookAsk != null && !isPkgInstall && tool !is com.androidharness.app.tools.AppSettingsChangeTool &&
                 tool !is com.androidharness.app.tools.AppPluginsTool -> askUser(ApprovalRequest(call,
                 "Plugin hook asks for approval (${hookAsk.take(300)}) · ${tool.description}", computeDiffPreview(call, workspace) ?: command?.take(400), "hook:${call.id}"))
@@ -1907,13 +1914,6 @@ class AgentEngine(
             tool is com.androidharness.app.tools.AutomationCreateTool -> {
                 // A schedule later runs unattended, so it is confirmed in every mode and never remembered.
                 val request = ApprovalRequest(call, "Schedule a message in this chat", tool.approvalPreview(parsedArgs), "automation:${call.id}")
-                emitEvent(AgentEvent.ApprovalNeeded(request))
-                request.response.await()
-            }
-            tool is com.androidharness.app.phone.PhoneStartTool -> {
-                val request = ApprovalRequest(call, "Start phone agent for this run",
-                    "Allow live screen reading and phone interaction until this run ends. Screen contents may be sent to the selected AI provider.",
-                    "phone-start:${call.id}")
                 emitEvent(AgentEvent.ApprovalNeeded(request))
                 request.response.await()
             }

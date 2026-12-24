@@ -134,7 +134,7 @@ jobs:
           BADGING=$("$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk)
           printf '%s\n' "$BADGING" | grep '^package:'
           grep -F "versionCode='$ORG_GRADLE_PROJECT_debugVersionCode'" <<< "$BADGING"
-          grep "^package:" <<< "$BADGING" | grep -F "$ORG_GRADLE_PROJECT_debugVersionSuffix'"
+          grep "^package:" <<< "$BADGING" | grep -F -- "$ORG_GRADLE_PROJECT_debugVersionSuffix'"
 
       - name: Stamp APK with date + commit
         id: apk

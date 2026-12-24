@@ -9,7 +9,11 @@ class HarnessPhoneService : AccessibilityService() {
         super.onServiceConnected()
         current = this
     }
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    @Volatile var lastChange = 0L
+        private set
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        lastChange = android.os.SystemClock.elapsedRealtime()
+    }
     override fun onInterrupt() { if (current === this) current = null }
     override fun onDestroy() {
         if (current === this) current = null
