@@ -41,6 +41,8 @@ data class GoalState(
     val improveFocus: List<String> = emptyList(),
     /** Improvements the user wrote, one per pass, in order; each is used once and dropped. */
     val improveQueue: List<String> = emptyList(),
+    val developer: DeveloperPlan? = null,
+    val report: DeveloperReport? = null,
 ) {
     @Serializable
     enum class Status { ACTIVE, BLOCKED, MET, LIMIT, PAUSED }

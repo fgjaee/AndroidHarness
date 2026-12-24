@@ -1,0 +1,15 @@
+<resources>
+    <string name="dev_mode" translatable="false">Autonomous Developer</string>
+    <string name="dev_summary" translatable="false">Run checks after each edit turn and automatically repair failures within your budget.</string>
+    <string name="dev_preset" translatable="false">Android Gradle preset</string>
+    <string name="dev_test" translatable="false">Required test command</string>
+    <string name="dev_build" translatable="false">Build command (optional)</string>
+    <string name="dev_device" translatable="false">Verify on this phone</string>
+    <string name="dev_package" translatable="false">Test app package</string>
+    <string name="dev_apk" translatable="false">Debug APK path (optional)</string>
+    <string name="dev_hint" translatable="false">Leave the path empty to test an installed app. An APK needs a build command and approved root installation. Phone access requires approval.</string>
+    <string name="dev_marker" translatable="false">Expected visible text or #view_id</string>
+    <string name="dev_route" translatable="false">Optional saved route</string>
+    <string name="dev_invalid" translatable="false">Enter a test command. For phone checks, add a package and marker. Use a project-relative APK path with a build command.</string>
+    <string name="dev_start" translatable="false">Start developer</string>
+</resources>

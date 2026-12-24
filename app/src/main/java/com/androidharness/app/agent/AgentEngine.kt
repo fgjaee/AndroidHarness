@@ -344,6 +344,7 @@ class AgentEngine(
         pluginsApproved: Boolean = false,
         /** Live per-chat override or app default, re-read between model requests. */
         autoCompactTokens: suspend () -> Int = { 0 },
+        beforeFinish: (suspend () -> Unit)? = null,
         taskProgress: () -> String = { "" },
     ): Flow<AgentEvent> = channelFlow {
         val loadedConfig = if (conversation.isChat) com.androidharness.app.config.HarnessConfig()
@@ -896,7 +897,10 @@ class AgentEngine(
                     true
                 } -> continue
                 calls.isEmpty() -> {
-                    emit(AgentEvent.Finished(emptyAnswerReason(text.toString(), thinking.toString(), lastFinishReason, reasoningTokens)))
+                    val reason = emptyAnswerReason(text.toString(), thinking.toString(), lastFinishReason, reasoningTokens)
+                    if (reason == null && mode == AgentMode.ACT && !conversation.isChat && runContext.stopRequested.get() == null)
+                        beforeFinish?.invoke()
+                    emit(AgentEvent.Finished(reason))
                     break
                 }
             }
@@ -1577,6 +1581,21 @@ class AgentEngine(
         )
     }
 
+    /** Keep verification calls and real results in the same durable transcript as the edits. */
+    internal suspend fun developerTool(
+        side: SideContext, call: ToolCallData, permission: PermissionMode,
+        allowed: MutableSet<String>, emit: suspend (AgentEvent) -> Unit,
+    ): DevResult {
+        val mode = if (side.permissionMode == permission) permission else PermissionMode.CONFIRM_ALL
+        emit(AgentEvent.AssistantCommitted(ChatMessage(role = Role.ASSISTANT, toolCalls = listOf(call))))
+        emit(AgentEvent.ToolStarted(call))
+        val result = executeWithPermission(call, mode, allowed, side.workspace, side.sessionId, side.turnId,
+            AgentMode.ACT, side.options, side.config, side.apiKey, side.registry, null, emit, freshCheck = true)
+        emit(AgentEvent.ToolFinished(call.id, result))
+        val missingExit = call.name == "shell" && result.ok && !Regex("(?m)^exit code: 0$").containsMatchIn(result.output)
+        return DevResult(result.ok && !missingExit, result.output, missingExit)
+    }
+
     /**
      * Executes one tool call with the current permission gating. [emitEvent]
      * is injected rather than taken from a FlowCollector receiver so parallel
@@ -1597,6 +1616,7 @@ class AgentEngine(
         resolveSubagentModel: (suspend (String) -> SubagentModelResolution)?,
         emitEvent: suspend (AgentEvent) -> Unit,
         subagentRuns: SubagentRuns? = null,
+        freshCheck: Boolean = false,
     ): ToolResult {
         kotlin.coroutines.coroutineContext[TaskBudget]?.check()
         val runConfig = kotlin.coroutines.coroutineContext[com.androidharness.app.config.ConfigRunContext]
@@ -1610,8 +1630,9 @@ class AgentEngine(
         // A PreToolUse hook may rewrite the arguments; the rewritten call is what runs and what later hooks see.
         val call = before?.updatedInput?.let { call.copy(argumentsJson = it.toString()) } ?: call
         val ledger = kotlin.coroutines.coroutineContext[RecoveryLedger]
-        val cached = if (registry.get(call.name)?.isReadOnly == false) ledger?.result(call) else null
-        val result = (if (before?.denied != null) ToolResult(false, "Plugin hook blocked ${call.name}: ${before.denied}") else cached ?: performWithPermission(
+        val cached = if (!freshCheck && registry.get(call.name)?.isReadOnly == false) ledger?.result(call) else null
+        val result = (if (freshCheck && before?.updatedInput != null) ToolResult(false, "Plugin hook blocked exact verification by rewriting arguments.")
+            else if (before?.denied != null) ToolResult(false, "Plugin hook blocked ${call.name}: ${before.denied}") else cached ?: performWithPermission(
             call, mode, sessionAllowedTools, workspace, sessionId, turnId, agentMode,
             requestOptions, config, apiKey, registry, resolveSubagentModel, emitEvent,
             subagentRuns = subagentRuns, hookAsk = before?.ask, hookAllow = before?.allow == true,

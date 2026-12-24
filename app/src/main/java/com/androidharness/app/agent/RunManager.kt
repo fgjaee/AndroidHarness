@@ -746,7 +746,16 @@ class RunManager(
                     pinnedInstructions = if (conversation.isChat) record.pins else
                         TaskContextRecovery.instructions(record.pins, listOfNotNull(
                             record.goal?.takeIf { it.checking }?.text?.let { "Active goal: $it" },
+                            record.goal?.takeIf { it.checking }?.let { it.developer?.instructions(it.checkCommand.orEmpty()) },
                             record.initialPrompt.takeIf(String::isNotBlank)).joinToString("\n\n"), contextLimit),
+                    beforeFinish = {
+                        val goal = record.goal
+                        if (goal?.developer != null && goal.checking && record.automationRunId == null && !hasActiveSubagents(sid)) {
+                            DeveloperRunner(context, controls, engine).verify(sid, turnId, goal,
+                                allowedTools[sid] ?: mutableSetOf(),
+                                { settings.settings.first().permissionMode }, { event -> handleEvent(sid, event) })
+                        }
+                    },
                     taskProgress = taskProgress::render,
                     subagentRuns = subagents,
                     steering = steeringInbox(sid, turnId),
@@ -1919,7 +1928,7 @@ class RunManager(
                 GoalVerdict.Outcome.MET -> finish(GoalState.Status.MET, judged.reason, "Goal reached: ${judged.reason}", ok = true)
                 GoalVerdict.Outcome.BLOCKED -> finish(GoalState.Status.BLOCKED, judged.reason, "Goal needs you: ${judged.reason}", ok = false)
                 GoalVerdict.Outcome.CONTINUE, GoalVerdict.Outcome.IMPROVE -> {
-                    if (current.turnsUsed >= current.turnLimit) return@withLock if (current.reachedAtTurn != null) finishImproved(judged.reason)
+                    if (current.turnsUsed >= current.turnLimit) return@withLock if (current.reachedAtTurn != null && (current.developer == null || current.report?.state == "passed")) finishImproved(judged.reason)
                         else finish(GoalState.Status.LIMIT, judged.reason, "Goal stopped after ${current.turnLimit} turns: ${judged.reason}", ok = false)
                     val saved = controls.flow(sid).value
                     try {
@@ -1937,7 +1946,7 @@ class RunManager(
                         start(GoalJudge.continuation(next, step))
                     } catch (ce: CancellationException) { throw ce }
                     catch (e: Exception) {
-                        if (current.reachedAtTurn != null) return@withLock finishImproved("Budget used up: ${e.message}")
+                        if (current.reachedAtTurn != null && (current.developer == null || current.report?.state == "passed")) return@withLock finishImproved("Budget used up: ${e.message}")
                         val reason = "Goal paused: ${e.message}"
                         controls.update(sid) { it.copy(status = "paused", reason = reason) }
                         stateOf(sid).update { it.copy(error = reason) }
@@ -1963,9 +1972,17 @@ class RunManager(
     ): GoalVerdict = kotlinx.coroutines.withContext(Dispatchers.IO) {
         // A goal check is automated spending: past a spending limit it waits for the user instead.
         spendingStop(sid)?.let { return@withContext GoalVerdict(GoalVerdict.Outcome.BLOCKED, it) }
+        if (goal.developer != null) {
+            val fresh = goal.report ?: return@withContext GoalVerdict(GoalVerdict.Outcome.BLOCKED,
+                "No verification result for this turn. Resume to run the developer checks.")
+            fresh.gate(turnId)?.let { return@withContext it }
+        }
         val history = sessions.messages(sid)
-        val prompt = GoalJudge.prompt(goal.text, VerificationEvidence.collect(history), goal.checkCommand, goal.parts,
-            keepImproving = goal.keepImproving && goal.turnsUsed < goal.turnLimit, focus = goal.improveFocus)
+        val checks = if (goal.developer == null) VerificationEvidence.collect(history) else
+            listOfNotNull(goal.checkCommand, goal.developer.build.takeIf { it.isNotBlank() }).map { VerificationCheck(it, CheckStatus.PASSED) }
+        val prompt = GoalJudge.prompt(goal.text, checks, goal.checkCommand, goal.parts,
+            keepImproving = goal.keepImproving && goal.turnsUsed < goal.turnLimit, focus = goal.improveFocus) +
+            if (goal.developer != null) "\nVerified by AndroidHarness after edits this turn: ${goal.report?.summary()}. Judge whether the requested behavior itself is complete." else ""
         val warm = engine.sideContexts[sid]?.takeIf { it.warm && it.turnId == turnId }
         val (side, request) = if (warm != null) {
             warm to (GoalJudge.warmMessages(warm.messages, history.filter { it.turnId == turnId }) +

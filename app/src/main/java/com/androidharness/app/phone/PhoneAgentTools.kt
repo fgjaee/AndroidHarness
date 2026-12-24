@@ -76,8 +76,9 @@ private class PhoneObserveTool(private val runtime: PhoneRuntime) : Tool {
 
 private class PhoneActionTool(private val runtime: PhoneRuntime) : Tool {
     override val name = "phone_action"
-    override val description = "Operate the foreground Android app after phone_start. Actions: replay (once for a preapproved route), open_app (package_name), list_apps, tap or long_press (element or x,y), type (element,text; replaces field), swipe or two_finger_swipe (x,y,x2,y2), zoom_in (fingers spread) or zoom_out (fingers move together), both (x,y, optional zoom_percent); use 150 for a small change, 200 for a moderate change, 600 for a large change; legacy aliases pinch_out = zoom_in and pinch_in = zoom_out, rotate (x,y,degrees), back, home. Except open_app/list_apps, every action needs the latest observation_id; then observe again to verify. Coordinates are original display pixels."
+    override val description = "Operate the foreground Android app after phone_start. Actions: assert_visible (marker), replay (once for a preapproved route), open_app (package_name), list_apps, tap or long_press (element or x,y), type (element,text; replaces field), swipe or two_finger_swipe (x,y,x2,y2), zoom_in (fingers spread) or zoom_out (fingers move together), both (x,y, optional zoom_percent); use 150 for a small change, 200 for a moderate change, 600 for a large change; legacy aliases pinch_out = zoom_in and pinch_in = zoom_out, rotate (x,y,degrees), back, home. Except open_app/list_apps, every action needs the latest observation_id; then observe again to verify. Coordinates are original display pixels."
     override val parametersSchema = Schema.obj(mapOf(
+        "marker" to Schema.string("For assert_visible: exact visible label, text, description, or #resource_id."),
         "expect_id" to Schema.string("For element taps: expected new Android view ID after the tap (bare name). Consecutive verified taps return a reusable route. Save it to project notes if requested."),
         "action" to Schema.string("Action name from description."),
         "observation_id" to Schema.string("Latest phone_observe ID; single use."),
@@ -293,6 +294,23 @@ internal class PhoneRuntime(private val images: ImageStore) {
         fun int(key: String) = (args[key] as? JsonPrimitive)?.intOrNull ?: throw ToolFailure("Missing or invalid $key")
         val requestedAction = str("action")
         val action = normalizePhoneAction(requestedAction)
+        if (action == "assert_visible") {
+            observation = null
+            val marker = str("marker").trim()
+            if (marker.isEmpty()) throw ToolFailure("Choose a visible marker.")
+            repeat(4) {
+                settle(s)
+                val current = capture(s)
+                current.screenshot.recycle()
+                val found = current.screen.elements.any { (index, n) ->
+                    n.visibleToUser && !n.covered && !n.password && if (marker.startsWith('#'))
+                        n.viewId == "$target:id/${marker.drop(1)}"
+                    else marker == n.text || marker == n.contentDescription || marker == current.screen.fullLabels[index]
+                }
+                if (found) return@withLock ToolResult(true, "Verified visible marker in $target.")
+            }
+            return@withLock ToolResult(false, "Expected marker not visible in $target. Check its exact text or resource ID.")
+        }
         if (action == "replay") return@withLock replay(s)
         if (action == "list_apps") {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)

@@ -1,0 +1,11 @@
+# Autonomous Developer
+
+Open a project in Code, choose Act, type `/goal`, and enable **Autonomous Developer**. Write an observable outcome and a test command that exits zero only on success. **Android Gradle preset** fills both commands for an on-device project with a Gradle wrapper and an app module. Adjust the tasks for other modules. Use an installed SDK, JDK and device-compatible aapt2. The command timeout is 600 seconds per stage.
+
+For a first run, use a small test project with one failing test. Ask for a fix that leaves the assertion unchanged. Set a turn limit of three. Watch the stages in the goal sheet. After a normal edit turn the harness runs tests and then the optional build in the primary workspace. Each failure is visible in the transcript. The next coding turn uses that output. A passed check still goes through the normal goal review. Three matching failures stop the loop. The ordinary budget, pause and stop controls remain in effect. Resume after restoring missing access. A paused or interrupted stage must run again.
+
+## Optional phone test
+
+Enable **Verify on this phone**. Use the installed package name and an exact visible text, accessibility description or #view_id. For example, enter `#settings_button` if the Android resource is `com.example.demo:id/settings_button`. An optional approved route like `settings>display>brightness` taps settings and display, verifying each next ID. It runs once per approved attempt. The final marker must be visible in the accessible foreground tree. AndroidHarness reads the current UI of the launched app, which can resume an existing activity.
+
+An empty APK path tests the installed version. To deploy a new single APK use a project-relative path, for example `app/build/outputs/apk/debug/app-debug.apk`, and a build command producing that file. This requires local workspace access, approved root and a compatible signing key. The harness checks the package, requests installation approval, installs for the current Android user and compares the installed APK with the staged file. It refuses self-updates. A separate phone-access prompt lists the target and any replay steps. Keep the phone unlocked. Calls, locks, permission denials and ambiguous replay results require attention. No change to signing, Git publishing or remote builds is implied by starting a goal.

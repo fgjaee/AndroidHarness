@@ -1064,12 +1064,17 @@ class ChatViewModel(
         val keepImproving: Boolean = false,
         val improveFocus: List<String> = emptyList(),
         val improveQueue: List<String> = emptyList(),
+        val developer: com.androidharness.app.agent.DeveloperPlan? = null,
     )
 
     /** Saves the goal with its options and budget, then sends the kickoff as the next turn. */
     fun startGoal(draft: GoalDraft) {
         val text = draft.text.trim().take(com.androidharness.app.agent.GoalJudge.MAX_GOAL_CHARS)
         if (text.isEmpty()) return
+        if (draft.developer != null && _state.value.mode != AgentMode.ACT) {
+            _state.update { it.copy(error = "Select Act mode before starting Autonomous Developer.", goalSheetDraft = null) }
+            return
+        }
         _state.update { it.copy(goalSheetDraft = null) }
         viewModelScope.launch {
             try {
@@ -1082,11 +1087,14 @@ class ChatViewModel(
                     keepImproving = draft.keepImproving,
                     improveFocus = draft.improveFocus,
                     improveQueue = draft.improveQueue,
+                    developer = draft.developer,
                 )
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     c.runManager.controls.update(sid) { it.copy(goal = goal, limits = draft.limits) }
                 }
-                if (dispatchAgentText(com.androidharness.app.agent.GoalJudge.kickoff(text, goal.checkCommand)))
+                val prompt = if (goal.developer == null) com.androidharness.app.agent.GoalJudge.kickoff(text, goal.checkCommand)
+                    else com.androidharness.app.agent.GoalJudge.kickoff(text) + "\n\n" + goal.developer.instructions(goal.checkCommand.orEmpty())
+                if (dispatchAgentText(prompt))
                     _state.update { it.copy(error = null, modeToast = c.appContext.getString(R.string.goal_set, goal.turnLimit)) }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { _state.update { it.copy(error = e.message) } }

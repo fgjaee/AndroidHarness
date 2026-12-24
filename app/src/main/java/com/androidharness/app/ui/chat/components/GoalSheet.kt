@@ -107,6 +107,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.androidharness.app.R
+import com.androidharness.app.agent.DeveloperPlan
 import com.androidharness.app.agent.GoalCheck
 import com.androidharness.app.agent.GoalJudge
 import com.androidharness.app.agent.GoalState
@@ -315,6 +316,7 @@ fun GoalSheet(
                     initialText = draft.ifBlank { goal?.text.orEmpty() },
                     initialTurns = goal?.turnLimit ?: GoalJudge.DEFAULT_TURN_LIMIT,
                     initialCheck = goal?.checkCommand.orEmpty(),
+                    initialDeveloper = goal?.developer,
                     initialNotify = goal?.notifyEachCheck ?: false,
                     initialKeepImproving = goal?.keepImproving ?: false,
                     initialFocus = goal?.improveFocus.orEmpty(),
@@ -336,6 +338,7 @@ private fun GoalSetup(
     initialText: String,
     initialTurns: Int,
     initialCheck: String,
+    initialDeveloper: DeveloperPlan?,
     initialNotify: Boolean,
     initialKeepImproving: Boolean,
     initialFocus: List<String>,
@@ -349,6 +352,16 @@ private fun GoalSetup(
     var text by rememberSaveable { mutableStateOf(initialText) }
     var turns by rememberSaveable { mutableIntStateOf(initialTurns) }
     var check by rememberSaveable { mutableStateOf(initialCheck) }
+    var developer by rememberSaveable { mutableStateOf(initialDeveloper != null) }
+    var build by rememberSaveable { mutableStateOf(initialDeveloper?.build.orEmpty()) }
+    var pkg by rememberSaveable { mutableStateOf(initialDeveloper?.pkg.orEmpty()) }
+    var apk by rememberSaveable { mutableStateOf(initialDeveloper?.apk.orEmpty()) }
+    var marker by rememberSaveable { mutableStateOf(initialDeveloper?.marker.orEmpty()) }
+    var route by rememberSaveable { mutableStateOf(initialDeveloper?.route.orEmpty()) }
+    var device by rememberSaveable { mutableStateOf(pkg.isNotBlank()) }
+    val plan = if (!developer) null else if (device)
+        DeveloperPlan(build.trim(), apk.trim(), pkg.trim(), marker.trim(), route.trim()) else DeveloperPlan(build.trim())
+    val valid = plan == null || (plan.valid(check.trim()) && (!device || pkg.isNotBlank()))
     var notify by rememberSaveable { mutableStateOf(initialNotify) }
     var keepImproving by rememberSaveable { mutableStateOf(initialKeepImproving) }
     var focus by rememberSaveable { mutableStateOf(initialFocus) }
@@ -363,6 +376,13 @@ private fun GoalSetup(
         label = { Text(ui.getString(R.string.goal_field_label)) },
         placeholder = { Text(ui.getString(R.string.goal_field_placeholder)) }, minLines = 2, maxLines = 6)
 
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(ui.getString(R.string.dev_mode), style = MaterialTheme.typography.titleMedium)
+            Text(ui.getString(R.string.dev_summary), style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(developer, { developer = it })
+    }
     Label(ui.getString(R.string.goal_turns_label))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         TURN_PRESETS.forEach { preset ->
@@ -378,12 +398,40 @@ private fun GoalSetup(
         }
     }
 
+    if (developer) {
+        OutlinedButton(onClick = {
+            val flags = " -Pandroid.aapt2FromMavenOverride=\"$(command -v aapt2)\" --max-workers=2 -Dorg.gradle.vfs.watch=false -Pkotlin.compiler.execution.strategy=in-process"
+            check = "sh gradlew :app:testDebugUnitTest" + flags
+            build = "sh gradlew :app:assembleDebug" + flags
+        }) { Text(ui.getString(R.string.dev_preset)) }
+    }
     OutlinedTextField(check, { check = it }, Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text(ui.getString(R.string.goal_check_label)) },
+        label = { Text(ui.getString(if (developer) R.string.dev_test else R.string.goal_check_label)) },
         placeholder = { Text("./gradlew test", fontFamily = FontFamily.Monospace) },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
         supportingText = { Text(ui.getString(R.string.goal_check_hint)) })
 
+    if (developer) {
+        OutlinedTextField(build, { build = it }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(ui.getString(R.string.dev_build)) })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(ui.getString(R.string.dev_device), Modifier.weight(1f))
+            Switch(device, { device = it })
+        }
+        if (device) {
+            OutlinedTextField(pkg, { pkg = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(ui.getString(R.string.dev_package)) })
+            OutlinedTextField(apk, { apk = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(ui.getString(R.string.dev_apk)) },
+                placeholder = { Text("app/build/outputs/apk/debug/app-debug.apk") },
+                supportingText = { Text(ui.getString(R.string.dev_hint)) })
+            OutlinedTextField(route, { route = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(ui.getString(R.string.dev_route)) }, placeholder = { Text("settings>display>brightness") })
+            OutlinedTextField(marker, { marker = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(ui.getString(R.string.dev_marker)) })
+        }
+        if (!valid) Text(ui.getString(R.string.dev_invalid), color = MaterialTheme.colorScheme.error)
+    }
     Label(ui.getString(R.string.goal_budget_label))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(tokens, { tokens = it.filter(Char::isDigit) }, Modifier.weight(1f), singleLine = true,
@@ -424,11 +472,11 @@ private fun GoalSetup(
             onStart(ChatViewModel.GoalDraft(text, turns, check,
                 TaskLimits(tokens.toLongOrNull() ?: 0, cost.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0,
                     (minutes.toLongOrNull() ?: 0).coerceIn(0, 525_600)), notify, keepImproving,
-                if (keepImproving) focus else emptyList(), if (keepImproving) GoalJudge.improvementList(improveList) else emptyList()))
+                if (keepImproving) focus else emptyList(), if (keepImproving) GoalJudge.improvementList(improveList) else emptyList(), developer = plan))
         },
-        enabled = text.isNotBlank(),
+        enabled = text.isNotBlank() && valid,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-    ) { Text(ui.getString(R.string.goal_start)) }
+    ) { Text(ui.getString(if (developer) R.string.dev_start else R.string.goal_start)) }
 }
 
 @Composable
@@ -448,6 +496,13 @@ private fun GoalProgress(
     val scheme = MaterialTheme.colorScheme
     ExpressiveSheetHeader(goal.text, null, ui.getString(R.string.goal_close), onDismiss)
     GoalHero(goal, running, stalled)
+    if (goal.developer != null) {
+        Label(ui.getString(R.string.dev_mode))
+        goal.report?.let { report ->
+            Text(report.summary(), style = MaterialTheme.typography.bodyMedium)
+            if (report.detail.isNotBlank()) Text(report.detail, style = MaterialTheme.typography.bodySmall)
+        }
+    }
 
     if (goal.parts.isNotEmpty()) {
         Label(ui.getString(R.string.goal_parts_title, goal.parts.count { it.done }, goal.parts.size))
