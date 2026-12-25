@@ -180,6 +180,7 @@ internal class FtpShareServer(
                 server.accept().use { connection ->
                     sockets += connection
                     try {
+                        check(!closed.get()) { "Server stopped" }
                         require(connection.inetAddress == socket.inetAddress) { "Data connection must use the same peer." }
                         connection.soTimeout = 15_000
                         action(connection)

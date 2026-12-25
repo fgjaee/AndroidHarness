@@ -36,7 +36,7 @@ class NineRouterNodeRuntimeTest {
             assertTrue(process.waitFor(20, TimeUnit.SECONDS))
             assertEquals(output, 23, process.exitValue())
             assertTrue(output, output.contains("\"args\":[\"install\",\"name with spaces;literal\"]"))
-            assertTrue(output, output.contains("\"cwd\":\"${root.absolutePath}\""))
+            assertTrue(output, output.contains("\"cwd\":\"${root.canonicalPath}\""))
             assertTrue(output, output.contains("\"marker\":\"kept\""))
         }
         assertArrayEquals("The shell-tier npm launcher must not be rewritten", before, launcher.readBytes())
@@ -69,10 +69,12 @@ class NineRouterNodeRuntimeTest {
     }
 
     private fun fixture(block: (File, String) -> Unit) {
-        val probe = runCatching { ProcessBuilder("node", "-p", "process.execPath").start() }.getOrNull()
+        // On Android process.execPath is the dynamic linker, so resolve the real node launcher.
+        val probe = runCatching { ProcessBuilder("sh", "-c", "command -v node").start() }.getOrNull()
         org.junit.Assume.assumeNotNull(probe)
         val node = requireNotNull(probe).inputStream.bufferedReader().readText().trim()
         assertEquals(0, probe.waitFor())
+        org.junit.Assume.assumeTrue(node.isNotBlank())
         val root = Files.createTempDirectory("nine-router-runtime").toFile()
         try { block(root, node) } finally { root.deleteRecursively() }
     }

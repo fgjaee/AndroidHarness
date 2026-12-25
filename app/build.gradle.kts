@@ -351,3 +351,14 @@ if (hasNdk) androidComponents.onVariants { variant ->
     // Play authenticates native splits itself; its base APK has no download manifest.
     if (distributionChannel == "github") variant.sources.assets?.addGeneratedSourceDirectory(prepare, PrepareGpuRuntime::assetDirectory)
 }
+
+// Android's JDK defaults java.io.tmpdir to the separate Termux app's prefix,
+// which does not exist here. Point test workers at the harness TMPDIR instead.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    val testTmp = System.getenv("TMPDIR")?.takeIf { it.isNotBlank() }
+        ?: System.getProperty("java.io.tmpdir")?.takeIf { it.isNotBlank() }
+        ?: "/tmp"
+    file(testTmp).mkdirs()
+    systemProperty("java.io.tmpdir", testTmp)
+    environment("TMPDIR", testTmp)
+}

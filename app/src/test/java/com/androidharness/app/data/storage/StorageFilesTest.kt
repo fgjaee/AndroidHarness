@@ -16,7 +16,8 @@ class StorageFilesTest {
     @Test fun `counts aliases hardlinks and nested roots only once without following links`() = runBlocking {
         val root = temp.newFolder("tree")
         val source = File(root, "source").apply { writeText("hello") }
-        Files.createLink(File(root, "alias").toPath(), source.toPath())
+        try { Files.createLink(File(root, "alias").toPath(), source.toPath()) }
+        catch (_: java.nio.file.AccessDeniedException) { org.junit.Assume.assumeTrue("hard links are not permitted on this filesystem", false) }
         Files.createSymbolicLink(File(root, "outside").toPath(), temp.root.toPath())
         val counter = StorageCounter()
         assertEquals(5, counter.bytes(root))

@@ -43,7 +43,8 @@ class StorageScannerTest {
     @Test fun `counter claims each file once, skips links and reports what was already counted`() = runBlocking {
         val root = temp.newFolder("tree")
         val a = File(root, "a").bytes(10)
-        Files.createLink(File(root, "b").toPath(), a.toPath())
+        try { Files.createLink(File(root, "b").toPath(), a.toPath()) }
+        catch (_: java.nio.file.AccessDeniedException) { org.junit.Assume.assumeTrue("hard links are not permitted on this filesystem", false) }
         Files.createSymbolicLink(File(root, "link").toPath(), temp.root.toPath())
         File(root, "sub/c").bytes(5)
         val counter = StorageCounter()
@@ -156,7 +157,8 @@ class StorageScannerTest {
         File(ws, ".harness/skills/proj/SKILL.md").bytes(8)
         val nested = File(ws, "inner").apply { mkdirs() }
         File(nested, "n.txt").bytes(10)
-        Files.createLink(File(ws, "hardlink.kt").toPath(), File(ws, "src/Main.kt").toPath())
+        try { Files.createLink(File(ws, "hardlink.kt").toPath(), File(ws, "src/Main.kt").toPath()) }
+        catch (_: java.nio.file.AccessDeniedException) { org.junit.Assume.assumeTrue("hard links are not permitted on this filesystem", false) }
 
         val report = StorageScanner(layout(app,
             "installed" to listOf("git", "nodejs", "oldpkg"), "records" to records,
