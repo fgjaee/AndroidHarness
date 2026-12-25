@@ -62,7 +62,21 @@ internal class PhoneStartTool(private val runtime: PhoneRuntime) : Tool {
     }
     override val isReadOnly = false
     override fun isAvailable(ctx: ToolContext) = Build.VERSION.SDK_INT >= 30 && ctx.sessionId != null
-    override suspend fun execute(args: JsonObject, ctx: ToolContext) = runtime.start(ctx, plan(args) ?: throw ToolFailure("Invalid phone scope."))
+    override suspend fun execute(args: JsonObject, ctx: ToolContext): ToolResult {
+        PhoneAgentMonitor.beforeTool(ctx.sessionId)
+        val scope = try { plan(args) ?: throw ToolFailure("Invalid phone scope.") } catch (e: Throwable) {
+            PhoneAgentMonitor.recordAction("phone_start", "Start failed: ${e.message}", false, ctx.sessionId, null)
+            throw e
+        }
+        return try {
+            runtime.start(ctx, scope).also {
+                PhoneAgentMonitor.publishStart(ctx.sessionId, scope.apps, scope.steps.map { (from, to) -> "$from>$to" })
+            }
+        } catch (e: Throwable) {
+            PhoneAgentMonitor.recordAction("phone_start", "Start failed: ${e.message}", false, ctx.sessionId, null)
+            throw e
+        }
+    }
 }
 
 private class PhoneObserveTool(private val runtime: PhoneRuntime) : Tool {
@@ -71,7 +85,17 @@ private class PhoneObserveTool(private val runtime: PhoneRuntime) : Tool {
     override val parametersSchema = Schema.obj(emptyMap())
     override val isReadOnly = true
     override fun isAvailable(ctx: ToolContext) = Build.VERSION.SDK_INT >= 30 && ctx.sessionId != null && HarnessPhoneService.current != null
-    override suspend fun execute(args: JsonObject, ctx: ToolContext) = runtime.observe(ctx)
+    override suspend fun execute(args: JsonObject, ctx: ToolContext): ToolResult {
+        PhoneAgentMonitor.beforeTool(ctx.sessionId)
+        return try {
+            runtime.observe(ctx).also {
+                PhoneAgentMonitor.recordAction("phone_observe", "Observed screen", it.ok, ctx.sessionId, null)
+            }
+        } catch (e: Throwable) {
+            PhoneAgentMonitor.recordAction("phone_observe", "Observe failed: ${e.message}", false, ctx.sessionId, null)
+            throw e
+        }
+    }
 }
 
 private class PhoneActionTool(private val runtime: PhoneRuntime) : Tool {
@@ -95,7 +119,18 @@ private class PhoneActionTool(private val runtime: PhoneRuntime) : Tool {
     ), required = listOf("action"))
     override val isReadOnly = false
     override fun isAvailable(ctx: ToolContext) = Build.VERSION.SDK_INT >= 30 && ctx.sessionId != null && HarnessPhoneService.current != null
-    override suspend fun execute(args: JsonObject, ctx: ToolContext) = runtime.action(args, ctx)
+    override suspend fun execute(args: JsonObject, ctx: ToolContext): ToolResult {
+        PhoneAgentMonitor.beforeTool(ctx.sessionId)
+        val summary = PhoneAgentFormat.summarizeAction(args)
+        return try {
+            runtime.action(args, ctx).also {
+                PhoneAgentMonitor.recordAction("phone_action", summary, it.ok, ctx.sessionId, null)
+            }
+        } catch (e: Throwable) {
+            PhoneAgentMonitor.recordAction("phone_action", summary, false, ctx.sessionId, null)
+            throw e
+        }
+    }
 }
 
 /** One device, one active run, one fresh observation. Never grant a run from an MCP response or a side question. */
@@ -195,6 +230,7 @@ internal class PhoneRuntime(private val images: ImageStore) {
         replayAvailable = false
         observation = null
         for ((i, pair) in plan.steps.withIndex()) {
+            PhoneAgentMonitor.beforeTool(run?.session)
             val (from, to) = pair
             val c = capture(s)
             c.screenshot.recycle()
@@ -282,6 +318,7 @@ internal class PhoneRuntime(private val images: ImageStore) {
             val ids = c.screen.elements.filterValues { it.clickable || it.checkable }.mapNotNull { (k,n) ->
                 n.viewId?.takeIf { it.startsWith("$target:id/") }?.let { "$k=${it.substringAfter('/')}" }
             }.joinToString(" ")
+            PhoneAgentMonitor.publishObservation(ctx.sessionId, c.screenshot, target, c.screen.elements.size)
             ToolResult(true, "observation_id: ${id}\nOriginal display pixels; use this ID once.\n${c.screen.text}\nView IDs: $ids", image = image)
         } finally { c.screenshot.recycle() }
     }

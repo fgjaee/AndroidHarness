@@ -291,6 +291,7 @@ fun GoalCheckpointRow(text: String, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GoalSheet(
+    developerSetup: Boolean = false,
     goal: GoalState?,
     draft: String,
     limits: TaskLimits,
@@ -315,8 +316,8 @@ fun GoalSheet(
                 GoalSetup(
                     initialText = draft.ifBlank { goal?.text.orEmpty() },
                     initialTurns = goal?.turnLimit ?: GoalJudge.DEFAULT_TURN_LIMIT,
-                    initialCheck = goal?.checkCommand.orEmpty(),
-                    initialDeveloper = goal?.developer,
+                    initialCheck = goal?.checkCommand ?: if (developerSetup) androidCheck("testDebugUnitTest") else "",
+                    initialDeveloper = goal?.developer ?: if (developerSetup) DeveloperPlan(androidCheck("assembleDebug")) else null,
                     initialNotify = goal?.notifyEachCheck ?: false,
                     initialKeepImproving = goal?.keepImproving ?: false,
                     initialFocus = goal?.improveFocus.orEmpty(),
@@ -402,9 +403,8 @@ private fun GoalSetup(
 
     if (developer) {
         OutlinedButton(onClick = {
-            val flags = " -Pandroid.aapt2FromMavenOverride=\"$(command -v aapt2)\" --max-workers=2 -Dorg.gradle.vfs.watch=false -Pkotlin.compiler.execution.strategy=in-process"
-            check = "sh gradlew :app:testDebugUnitTest" + flags
-            build = "sh gradlew :app:assembleDebug" + flags
+            check = androidCheck("testDebugUnitTest")
+            build = androidCheck("assembleDebug")
         }) { Text(ui.getString(R.string.dev_preset)) }
     }
     OutlinedTextField(check, { check = it }, Modifier.fillMaxWidth(), singleLine = true,
@@ -947,4 +947,9 @@ private fun GoalImprovements(goal: GoalState, onSave: (List<String>, List<String
             }
         }
     }
+}
+
+private fun androidCheck(task: String): String {
+    val flags = " -Pandroid.aapt2FromMavenOverride=\"$(command -v aapt2)\" --max-workers=2 -Dorg.gradle.vfs.watch=false -Pkotlin.compiler.execution.strategy=in-process"
+    return "if [ -f dev-gradle.sh ]; then sh dev-gradle.sh :app:$task; else sh gradlew :app:$task$flags; fi"
 }

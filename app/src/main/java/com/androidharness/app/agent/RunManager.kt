@@ -803,6 +803,7 @@ class RunManager(
                 live.update { it.copy(error = e.message ?: "Unexpected error") }
             } finally {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                com.androidharness.app.phone.PhoneAgentMonitor.endSession(sid)
                 mcp?.releaseWorkspaceTools("$sid:$turnId")
                 compactionSnapshots.remove(sid)
                 flushJob?.cancel()

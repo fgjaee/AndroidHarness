@@ -107,6 +107,7 @@ internal fun ProjectNavigationSidebar(
     onProjectChat: (WorkProjectEntity) -> Unit, onProjects: () -> Unit,
     onChatActions: (SessionEntity) -> Unit, onAction: (SessionEntity, SidebarChatAction) -> Unit,
     onBuild: () -> Unit, onTerminal: () -> Unit, onAutomation: () -> Unit, onProviders: () -> Unit, onSettings: () -> Unit,
+    onPhoneAgent: () -> Unit = {},
     workspaceLabel: String, workspaceSummary: String, onWorkspaces: () -> Unit,
     onCollapse: () -> Unit, currentRoute: String?, projectCreationEnabled: Boolean = true,
     changesSummary: String? = null, onChanges: () -> Unit = {},
@@ -210,6 +211,8 @@ internal fun ProjectNavigationSidebar(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SidebarToolTile(uiContext.getString(R.string.ui_scheduled_tasks), Icons.Outlined.Schedule, Modifier.weight(1f),
                                     selected = currentRoute == "automation", onClick = onAutomation)
+                                SidebarToolTile("Phone Agent", Icons.Outlined.AccessibilityNew, Modifier.weight(1f),
+                                    selected = currentRoute == "phone-agent", onClick = onPhoneAgent)
                                 changesSummary?.let { SidebarToolTile(it, Icons.Outlined.Difference, Modifier.weight(1f), onClick = onChanges) }
                             }
                             SidebarToolTile(workspaceLabel, Icons.Outlined.FolderOpen, Modifier.fillMaxWidth(),

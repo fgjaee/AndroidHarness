@@ -2031,6 +2031,8 @@ class AgentEngine(
             // one action even if the screen/task is paused during the write.
             val raw = if (beforeTexts.isEmpty()) execute() else kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { execute() }
             raw.redacted()
+        } catch (paused: TaskPaused) {
+            throw paused
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {

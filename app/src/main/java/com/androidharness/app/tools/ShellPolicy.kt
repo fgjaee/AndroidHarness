@@ -292,6 +292,14 @@ object ShellPolicy {
         isRedirection: Boolean,
         skill: SkillFolders = SkillFolders.NONE,
     ): String? {
+        // /etc is a symlink to /system/etc on Android; never let that alias expose system config.
+        if (path == "/etc" || path.startsWith("/etc/")) {
+            return if (isSymlink) {
+                "Blocked: symlink target is outside the workspace sandbox: $path (symlink not supported/allowed)"
+            } else {
+                "Blocked: accessing path outside workspace is not allowed: $path"
+            }
+        }
         val canon = try { File(path).canonicalPath } catch (_: Exception) { path }
         if (workspaceRoot != null) {
             val rootCanon = workspaceRoot.canonicalPath

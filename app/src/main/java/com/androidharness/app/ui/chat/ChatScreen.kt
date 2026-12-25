@@ -956,6 +956,7 @@ private fun ChatScreenContent(
         goalStalled = false
         if (goalIdle) { kotlinx.coroutines.delay(2_500); goalStalled = true }
     }
+    var developerSetup by rememberSaveable { mutableStateOf(false) }
     state.goalSheetDraft?.let { draft ->
         com.androidharness.app.ui.chat.components.GoalSheet(
             goal = state.taskControl.goal,
@@ -963,13 +964,22 @@ private fun ChatScreenContent(
             limits = state.taskControl.limits,
             running = state.busy,
             stalled = goalStalled,
-            onStart = viewModel::startGoal,
+            developerSetup = developerSetup,
+            onStart = { request ->
+                if (request.developer != null) viewModel.setMode(AgentMode.ACT)
+                viewModel.startGoal(request)
+                if (developerSetup && composerText == draft) {
+                    setComposerText("")
+                    viewModel.saveDraft("", immediate = true)
+                }
+                developerSetup = false
+            },
             onPause = viewModel::pauseGoal,
             onResume = viewModel::resumeGoal,
             onExtend = viewModel::extendGoal,
             onImprovements = viewModel::setGoalImprovements,
             onClear = viewModel::clearGoal,
-            onDismiss = viewModel::dismissGoalSheet,
+            onDismiss = { developerSetup = false; viewModel.dismissGoalSheet() },
         )
     }
     val sideThread by viewModel.sideThread.collectAsStateWithLifecycle()
@@ -2910,6 +2920,16 @@ private fun ChatScreenContent(
                 }
                 com.androidharness.app.ui.automation.ScheduledMessageRow(chatSchedules, scheduleConnection, scheduleNow) {
                     if (chatSchedules.size == 1) scheduleDraft = chatSchedules.first() else showScheduledList = true
+                }
+                if (!suggestionsOpen && !state.busy && !state.conversation.isChat && state.taskControl.goal == null) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.dev_mode), Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = developerSetup, onCheckedChange = { enabled ->
+                            developerSetup = enabled
+                            if (enabled) viewModel.openGoalSheet(composerText)
+                        }, enabled = state.attachments.isEmpty() && state.fileAttachments.isEmpty() &&
+                            attachedSkill == null && attachedConcept == null && attachedResponse == null)
+                    }
                 }
                 val sendComposer: (SteeringMode?) -> Unit = { steering ->
                     val payload = ResponseAttachment.attach(ArtifactAttachment.attach(SlashCommands.composeSend(attachedSkill,

@@ -511,6 +511,7 @@ fun AppNav(container: AppContainer) {
             onBuild = { navigateFromSidebar { nav.navigate("build-test?session=${encode(workspaceSessionId.orEmpty())}&project=${encode(workspaceProjectId.orEmpty())}") } },
             onTerminal = { navigateFromSidebar { nav.navigate("terminal?session=${encode(workspaceSessionId.orEmpty())}&project=${encode(workspaceProjectId.orEmpty())}") } },
             onAutomation = { navigateFromSidebar { nav.navigate("automation") { launchSingleTop = true } } },
+            onPhoneAgent = { navigateFromSidebar { nav.navigate("phone-agent") { launchSingleTop = true } } },
             onProviders = { navigateFromSidebar { nav.navigate("providers") { launchSingleTop = true } } },
             onSettings = { navigateFromSidebar { nav.navigate("settings") { launchSingleTop = true } } },
             workspaceLabel = if (chatWorkspaceContext) uiContext.getString(R.string.ui_workspaces_for_this_chat) else uiContext.getString(R.string.ui_workspace), workspaceSummary = workspaceSummary,
@@ -880,6 +881,10 @@ fun AppNav(container: AppContainer) {
                     onBack = androidx.lifecycle.compose.dropUnlessResumed { nav.popBackStack() },
                     onOpenSession = { openChat(it) })
             }
+            composable("phone-agent") {
+                com.androidharness.app.ui.phone.PhoneAgentDashboardScreen(container,
+                    onBack = androidx.lifecycle.compose.dropUnlessResumed { nav.popBackStack() })
+            }
             composable("work-projects") {
                 com.androidharness.app.ui.projects.WorkProjectsScreen(container, onBack = androidx.lifecycle.compose.dropUnlessResumed { nav.popBackStack() },
                     onOpenProject = { nav.navigate("work-project/${encode(it)}") }, onCreate = { creatingProject = true })
@@ -1039,6 +1044,9 @@ fun AppNav(container: AppContainer) {
     }
 
     // The drawer sheet owns back while open (predictive back); a plain handler here would override its animation.
+
+    com.androidharness.app.ui.phone.PhoneAgentOverlayHost(container,
+        onOpenDashboard = { nav.navigate("phone-agent") { launchSingleTop = true } })
 
     com.androidharness.app.ui.common.ShizukuDisabledWarning(container.shizuku.workspaceWarning)
 
