@@ -368,6 +368,8 @@ private fun GoalSetup(
     var improveList by rememberSaveable { mutableStateOf(initialList) }
     var tokens by rememberSaveable { mutableStateOf(limits.tokens.takeIf { it > 0 }?.toString().orEmpty()) }
     var cost by rememberSaveable { mutableStateOf(limits.cost.takeIf { it > 0 }?.toString().orEmpty()) }
+    var requests by rememberSaveable { mutableStateOf(limits.requests.takeIf { it > 0 }?.toString().orEmpty()) }
+    val requestsValid = requests.isBlank() || (requests.toIntOrNull() ?: 0) in 1..100_000
     var minutes by rememberSaveable { mutableStateOf(limits.minutes.takeIf { it > 0 }?.toString().orEmpty()) }
 
     ExpressiveSheetHeader(ui.getString(R.string.goal_setup_title), ui.getString(R.string.goal_setup_subtitle),
@@ -441,6 +443,14 @@ private fun GoalSetup(
         OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit) }, Modifier.weight(1f), singleLine = true,
             label = { Text(ui.getString(R.string.goal_budget_minutes)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
     }
+    OutlinedTextField(requests, { requests = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(ui.getString(R.string.dev_requests)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = !requestsValid,
+        supportingText = { Text(ui.getString(when {
+            !requestsValid -> R.string.dev_requests_invalid
+            developer -> R.string.dev_requests_hint
+            else -> R.string.dev_profile_hint
+        })) })
     Text(ui.getString(R.string.goal_budget_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
     Row(Modifier.fillMaxWidth().clickable { keepImproving = !keepImproving }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -471,10 +481,10 @@ private fun GoalSetup(
         onClick = {
             onStart(ChatViewModel.GoalDraft(text, turns, check,
                 TaskLimits(tokens.toLongOrNull() ?: 0, cost.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0,
-                    (minutes.toLongOrNull() ?: 0).coerceIn(0, 525_600)), notify, keepImproving,
+                    (minutes.toLongOrNull() ?: 0).coerceIn(0, 525_600), requests.toIntOrNull() ?: 0), notify, keepImproving,
                 if (keepImproving) focus else emptyList(), if (keepImproving) GoalJudge.improvementList(improveList) else emptyList(), developer = plan))
         },
-        enabled = text.isNotBlank() && valid,
+        enabled = text.isNotBlank() && valid && requestsValid,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) { Text(ui.getString(if (developer) R.string.dev_start else R.string.goal_start)) }
 }

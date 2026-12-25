@@ -12,4 +12,9 @@
     <string name="dev_route" translatable="false">Optional saved route</string>
     <string name="dev_invalid" translatable="false">Enter a test command. For phone checks, add a package and marker. Use a project-relative APK path with a build command.</string>
     <string name="dev_start" translatable="false">Start developer</string>
+    <string name="dev_requests" translatable="false">Model requests (optional)</string>
+    <string name="dev_requests_hint" translatable="false">Blank removes the profile request cap for Autonomous Developer. Other budgets still apply.</string>
+    <string name="dev_profile_hint" translatable="false">Blank uses your execution profile. Enter 1–100,000 for a custom task limit.</string>
+    <string name="dev_requests_invalid" translatable="false">Enter 1–100,000 or leave blank.</string>
+    <string name="dev_requests_used" translatable="false">%1$d requests used</string>
 </resources>

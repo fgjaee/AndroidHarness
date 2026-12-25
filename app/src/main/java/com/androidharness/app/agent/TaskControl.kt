@@ -23,7 +23,7 @@ data class QueuedPrompt(
 
 @Serializable
 data class TaskLimits(val tokens: Long = 0, val cost: Double = 0.0, val minutes: Long = 0,
-                      /** Model requests per task; 0 follows the execution profile's default. */
+                      /** Model requests per task; 0 uses the profile default except in Autonomous Developer, where it is uncapped. */
                       val requests: Int = 0) {
     init { require(tokens >= 0 && cost.isFinite() && cost >= 0 && minutes in 0..525600 && requests in 0..100_000) }
 }

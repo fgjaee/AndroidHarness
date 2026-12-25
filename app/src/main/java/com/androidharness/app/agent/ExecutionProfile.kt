@@ -131,7 +131,11 @@ object ExecutionProfiles {
         return if (requested.rank > cap.rank) cap else requested
     }
 
-    /** Request limit for a task: its own when set, otherwise the profile default. */
-    fun taskRequests(taskLimit: Int, profile: ExecutionProfile): Int =
-        if (taskLimit > 0) taskLimit else policy(profile).defaultTaskRequests
+    /** Developer goals already have a turn limit and may have time, token and spend budgets. */
+    fun taskRequests(taskLimit: Int, profile: ExecutionProfile, developer: Boolean = false): Int =
+        when {
+            taskLimit > 0 -> taskLimit
+            developer -> 0
+            else -> policy(profile).defaultTaskRequests
+        }
 }

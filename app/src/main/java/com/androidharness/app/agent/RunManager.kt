@@ -585,7 +585,9 @@ class RunManager(
         ) }
         // An explicit per-task request limit counts the whole task; the profile's default
         // counts this run only, so Resume after a request-limit pause continues.
-        val taskRequestLimit = ExecutionProfiles.taskRequests(record.limits.requests, reasoningPrefs.executionProfile)
+        val developer = record.goal?.let { it.developer != null && it.checking } == true &&
+            mode == AgentMode.ACT && !conversation.isChat && record.automationRunId == null
+        val taskRequestLimit = ExecutionProfiles.taskRequests(record.limits.requests, reasoningPrefs.executionProfile, developer)
         val budget = TaskBudget(record.limits, record.usedTokens, record.usedCost, record.elapsedMs,
             requests = if (record.limits.requests > 0) record.usedRequests else 0,
             requestLimit = taskRequestLimit,
@@ -893,7 +895,7 @@ class RunManager(
                         else -> try {
                             val saved = controls.flow(sid).value
                             val continuing = action is RunFollowUps.Action.Continue
-                            if (continuing) TaskBudget(saved.limits, saved.usedTokens, saved.usedCost, saved.elapsedMs).check()
+                            if (continuing) TaskBudget(saved.limits, saved.usedTokens, saved.usedCost, saved.elapsedMs, requests = saved.usedRequests).check()
                             val prompt = (action as? RunFollowUps.Action.Send)?.prompt
                             startRunLocked(sid, prompt?.text.orEmpty(), emptyList(), saved.provider ?: runConfig, apiKey,
                                 settings.settings.first().permissionMode, mode, maxOutputTokens,
@@ -1519,7 +1521,7 @@ class RunManager(
         val saved = controls.flow(sessionId).value
         check(saved.resumable) { "No interrupted task to resume" }
         val config = saved.provider ?: error("Saved provider is unavailable")
-        TaskBudget(saved.limits, saved.usedTokens, saved.usedCost, saved.elapsedMs).check()
+        TaskBudget(saved.limits, saved.usedTokens, saved.usedCost, saved.elapsedMs, requests = saved.usedRequests).check()
         // Tapping Resume on a task paused by the daily or chat spending limit is the user's
         // explicit permission to continue this task past it. Automations never grant it.
         if (automationRunId == null && SpendPause.isSpendingPause(saved.reason)) controls.update(sessionId) { it.copy(budgetOverride = true) }
@@ -1932,7 +1934,7 @@ class RunManager(
                         else finish(GoalState.Status.LIMIT, judged.reason, "Goal stopped after ${current.turnLimit} turns: ${judged.reason}", ok = false)
                     val saved = controls.flow(sid).value
                     try {
-                        TaskBudget(saved.limits, saved.usedTokens, saved.usedCost, saved.elapsedMs).check()
+                        TaskBudget(saved.limits, saved.usedTokens, saved.usedCost, saved.elapsedMs, requests = saved.usedRequests).check()
                         // The user's own improvement list comes before the check's suggestion, one per pass.
                         val queued = current.improveQueue.firstOrNull().takeIf { judged.outcome == GoalVerdict.Outcome.IMPROVE }
                         val step = if (queued == null) judged else judged.copy(next = queued)
@@ -1977,6 +1979,9 @@ class RunManager(
                 "No verification result for this turn. Resume to run the developer checks.")
             fresh.gate(turnId)?.let { return@withContext it }
         }
+        val current = controls.flow(sid).value
+        if (current.limits.requests > 0 && current.usedRequests >= current.limits.requests)
+            return@withContext GoalVerdict(GoalVerdict.Outcome.BLOCKED, "Request limit reached. Raise the limit before goal review.")
         val history = sessions.messages(sid)
         val checks = if (goal.developer == null) VerificationEvidence.collect(history) else
             listOfNotNull(goal.checkCommand, goal.developer.build.takeIf { it.isNotBlank() }).map { VerificationCheck(it, CheckStatus.PASSED) }

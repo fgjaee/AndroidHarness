@@ -8,6 +8,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ExecutionProfileTest {
+    @Test fun developerResumeHonorsBudgetsWithoutProfileStops() {
+        for (profile in ExecutionProfile.values()) {
+            assertEquals(0, ExecutionProfiles.taskRequests(0, profile, developer = true))
+            assertEquals(450, ExecutionProfiles.taskRequests(450, profile, developer = true))
+        }
+        val cap = ExecutionProfiles.taskRequests(0, ExecutionProfile.BALANCED, developer = true)
+        TaskBudget(TaskLimits(minutes = 90), 0L, 0.0, 360000L, requests = 501, requestLimit = cap).check()
+        fun stopped(limits: TaskLimits, used: Int, ms: Long) =
+            runCatching { TaskBudget(limits, 0L, 0.0, ms, requests = used).check() }.exceptionOrNull() is TaskPaused
+        assertTrue(stopped(TaskLimits(minutes = 90), 125, 5400000L))
+        assertTrue(stopped(TaskLimits(requests = 150), 150, 0L))
+        assertFalse(stopped(TaskLimits(requests = 151), 150, 0L))
+    }
+
 
     @Test fun `balanced is the default and unknown values fall back to it`() {
         assertEquals(ExecutionProfile.BALANCED, ExecutionProfile.DEFAULT)

@@ -210,9 +210,11 @@ fun TaskSettingsSheet(
     var summary by remember(state.sessionId) { mutableStateOf(savedSummary) }
     var tokens by remember { mutableStateOf(record.limits.tokens.takeIf { it > 0 }?.toString().orEmpty()) }
     var cost by remember { mutableStateOf(record.limits.cost.takeIf { it > 0 }?.toString().orEmpty()) }
+    var requests by remember { mutableStateOf(record.limits.requests.takeIf { it > 0 }?.toString().orEmpty()) }
+    val requestsValid = requests.isBlank() || (requests.toIntOrNull() ?: 0) in 1..100_000
     var minutes by remember { mutableStateOf(record.limits.minutes.takeIf { it > 0 }?.toString().orEmpty()) }
     var clearOlder by remember { mutableStateOf(false) }
-    val valid = (tokens.isBlank() || (tokens.toLongOrNull() ?: -1) > 0) &&
+    val valid = requestsValid && (tokens.isBlank() || (tokens.toLongOrNull() ?: -1) > 0) &&
         (cost.isBlank() || cost.toDoubleOrNull()?.let { it.isFinite() && it > 0 } == true) &&
         (minutes.isBlank() || (minutes.toLongOrNull() ?: -1) in 1..525600)
     if (editPrompt) {
@@ -275,6 +277,16 @@ fun TaskSettingsSheet(
                             modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !state.busy)
                         OutlinedTextField(minutes, { minutes = it }, label = { Text(uiContext.getString(R.string.ui_active_time_minutes)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !state.busy)
+                        OutlinedTextField(requests, { requests = it.filter(Char::isDigit) },
+                            label = { Text(uiContext.getString(R.string.dev_requests)) },
+                            supportingText = { Text(uiContext.getString(when {
+                                !requestsValid -> R.string.dev_requests_invalid
+                                record.goal?.let { it.checking && it.developer != null } == true -> R.string.dev_requests_hint
+                                else -> R.string.dev_profile_hint
+                            })) },
+                            isError = !requestsValid, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            enabled = !state.busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        Text(uiContext.getString(R.string.dev_requests_used, record.usedRequests), style = MaterialTheme.typography.labelMedium)
                         Text(uiContext.getString(R.string.ui_pauses_before_the_next_request_or_action),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (record.usedTokens > 0 || record.elapsedMs > 0) Text(
@@ -337,7 +349,7 @@ fun TaskSettingsSheet(
                     Text(uiContext.getString(if (page == 0) R.string.settings_action_close else R.string.settings_action_done))
                 } else Button(onClick = {
                     onSave(pins, if (summary == savedSummary && !clearOlder) record.summaryOverride else summary,
-                        TaskLimits(tokens.toLongOrNull() ?: 0, cost.toDoubleOrNull() ?: 0.0, minutes.toLongOrNull() ?: 0), clearOlder)
+                        TaskLimits(tokens.toLongOrNull() ?: 0, cost.toDoubleOrNull() ?: 0.0, minutes.toLongOrNull() ?: 0, requests.toIntOrNull() ?: 0), clearOlder)
                     onDismiss()
                 }, enabled = valid && !state.busy, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
                     Text(uiContext.getString(R.string.settings_root_browser_save_confirm))
